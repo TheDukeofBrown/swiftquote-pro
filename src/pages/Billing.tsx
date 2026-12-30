@@ -148,7 +148,7 @@ export default function Billing() {
                 {needsCard ? "Update card" : "Manage billing"}
               </Button>
               <p className="mt-2 text-sm text-muted-foreground">
-                Change your card, see your invoices, switch between monthly and yearly, or cancel.
+                Change your card, see your invoices, or cancel.
               </p>
             </CardContent>
           )}

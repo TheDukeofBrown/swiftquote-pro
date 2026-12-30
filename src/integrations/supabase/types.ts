@@ -384,6 +384,7 @@ export type Database = {
           item_type: string
           line_total: number
           markup_percent: number | null
+          needs_price: boolean
           quantity: number
           quote_id: string
           sort_order: number
@@ -397,6 +398,7 @@ export type Database = {
           item_type?: string
           line_total?: number
           markup_percent?: number | null
+          needs_price?: boolean
           quantity?: number
           quote_id: string
           sort_order?: number
@@ -409,6 +411,7 @@ export type Database = {
           item_type?: string
           line_total?: number
           markup_percent?: number | null
+          needs_price?: boolean
           quantity?: number
           quote_id?: string
           sort_order?: number
@@ -860,6 +863,7 @@ export type Database = {
         Args: { p_date_from: string; p_date_to: string }
         Returns: Json
       }
+      admin_get_quote: { Args: { p_quote_id: string }; Returns: Json }
       admin_get_quotes: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -933,6 +937,10 @@ export type Database = {
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_company_locked: { Args: { _company_id: string }; Returns: boolean }
       my_company_access: { Args: Record<PropertyKey, never>; Returns: Json }
+      take_daily_allowance: {
+        Args: { p_key: string; p_limit: number }
+        Returns: boolean
+      }
     }
     Enums: {
       admin_role: "super_admin" | "admin" | "support"

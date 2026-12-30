@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
 import { PriceLibraryPanel } from "@/components/PriceLibraryPanel";
+import { NotesToQuoteDialog, type SuggestedLine } from "@/components/NotesToQuoteDialog";
 import {
   PaymentScheduleSection,
   type PaymentScheduleValue,
@@ -42,6 +43,8 @@ type QuoteItem = {
   sort_order: number;
   is_uplift?: boolean;
   uplift_percent?: number;
+  /** Suggested from notes, not in the price list: no price until the user types one. */
+  needs_price?: boolean;
 };
 
 export default function QuoteBuilder() {
@@ -102,8 +105,12 @@ export default function QuoteBuilder() {
       loadQuote(id);
       setIsQuickMode(false);
     } else {
-      // Start with empty item for new quotes
-      setItems([createEmptyItem(0)]);
+      // Start with one empty item for new quotes. When the company loads late
+      // this runs again, so anything already typed or added is kept.
+      setItems((prev) => {
+        const untouched = prev.length === 0 || (prev.length === 1 && !prev[0].is_uplift && !prev[0].description.trim());
+        return untouched ? [createEmptyItem(0)] : prev;
+      });
     }
   }, [id, company]);
 
@@ -151,6 +158,7 @@ export default function QuoteBuilder() {
         markup_percent: Number(item.markup_percent) || 0,
         line_total: Number(item.line_total),
         sort_order: item.sort_order,
+        needs_price: item.needs_price === true,
       })));
     } else {
       setItems([createEmptyItem(0)]);
@@ -217,6 +225,34 @@ export default function QuoteBuilder() {
     });
   };
 
+  // Lines suggested from the user's notes. Nothing is saved until they save.
+  const addFromNotes = (lines: SuggestedLine[]) => {
+    setItems((prev) => {
+      const kept = prev.filter((item) => item.is_uplift || item.description.trim() !== "");
+      const added: QuoteItem[] = lines.map((line, i) => ({
+        description: line.description,
+        item_type: line.item_type,
+        quantity: line.quantity,
+        unit_price: line.unit_price ?? 0,
+        markup_percent: 0,
+        line_total: line.needs_price ? 0 : line.quantity * (line.unit_price ?? 0),
+        sort_order: kept.length + i,
+        is_uplift: line.is_uplift,
+        uplift_percent: line.uplift_percent,
+        needs_price: line.needs_price,
+      }));
+      return [...kept, ...added];
+    });
+    const unpriced = lines.filter((line) => line.needs_price).length;
+    toast({
+      title: `${lines.length} ${lines.length === 1 ? "line" : "lines"} added from your notes`,
+      description:
+        unpriced > 0
+          ? `${unpriced} ${unpriced === 1 ? "needs" : "need"} your price. Check every line before you send.`
+          : "Check every line before you send.",
+    });
+  };
+
   const removeItem = (index: number) => {
     if (items.length === 1 && !items[0].is_uplift) return;
     setItems(prev => prev.filter((_, i) => i !== index));
@@ -237,6 +273,15 @@ export default function QuoteBuilder() {
       toast({
         title: "Missing items",
         description: "Please add at least one line item",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (sendAfterSave && validItems.some((item) => item.needs_price)) {
+      toast({
+        title: "Add your price",
+        description: "Every line needs a price before the quote can be sent.",
         variant: "destructive",
       });
       return;
@@ -383,6 +428,7 @@ export default function QuoteBuilder() {
           markup_percent: item.markup_percent,
           line_total: item.line_total,
           sort_order: index,
+          needs_price: item.needs_price === true,
         };
       });
 
@@ -585,13 +631,16 @@ export default function QuoteBuilder() {
           <CardHeader className="pb-3 pt-4">
             <div className="flex items-center justify-between">
               <CardTitle className="text-base">Items</CardTitle>
-              <PriceLibraryPanel onAddItem={addFromLibrary} />
+              <div className="flex items-center gap-2">
+                <NotesToQuoteDialog onLines={addFromNotes} />
+                <PriceLibraryPanel onAddItem={addFromLibrary} />
+              </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
             {items.map((item, index) => (
               <div key={index} className="quote-item-row grid-cols-1 sm:grid-cols-12">
-                <div className="sm:col-span-5 space-y-1">
+                <div className="sm:col-span-4 space-y-1">
                   <Label className="text-xs text-muted-foreground">Description</Label>
                   <Input
                     placeholder="What's the work?"
@@ -617,7 +666,7 @@ export default function QuoteBuilder() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="grid grid-cols-[1fr_1.5fr_1.5fr] gap-2 sm:col-span-4">
+                    <div className="grid grid-cols-[minmax(4.5rem,1fr)_1.5fr_1.5fr] gap-2 sm:col-span-5">
                       <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">Qty</Label>
                         <Input
@@ -629,20 +678,31 @@ export default function QuoteBuilder() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">£/unit</Label>
+                        <Label className={item.needs_price ? "text-xs font-semibold text-warning" : "text-xs text-muted-foreground"}>
+                          {item.needs_price ? "Add your price" : "£/unit"}
+                        </Label>
                         <Input
                           type="number"
                           min="0"
                           step="0.01"
                           className="min-w-[100px]"
-                          value={item.unit_price}
-                          onChange={(e) => updateItem(index, { unit_price: parseFloat(e.target.value) || 0 })}
+                          aria-label={item.needs_price ? `Add your price for ${item.description}` : undefined}
+                          placeholder={item.needs_price ? "£" : undefined}
+                          value={item.needs_price ? "" : item.unit_price}
+                          onChange={(e) => {
+                            const typed = parseFloat(e.target.value);
+                            if (Number.isNaN(typed)) {
+                              if (!item.needs_price) updateItem(index, { unit_price: 0 });
+                              return;
+                            }
+                            updateItem(index, { unit_price: typed, needs_price: false });
+                          }}
                         />
                       </div>
                       <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">Total</Label>
                         <div className="h-9 px-3 flex items-center bg-muted rounded-md font-medium text-sm whitespace-nowrap">
-                          {formatCurrency(item.line_total)}
+                          {item.needs_price ? "No price" : formatCurrency(item.line_total)}
                         </div>
                       </div>
                     </div>

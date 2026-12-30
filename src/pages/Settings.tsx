@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { LogoUpload } from "@/components/LogoUpload";
+import { callFunction } from "@/lib/quoteDelivery";
 import { PriceLibrarySettings } from "@/components/PriceLibrarySettings";
 import { PLAN, VAT_LINE } from "@/config/plans";
 import { ArrowLeft, Loader2, Save, LogOut, Check, Crown, Zap, Clock, Library, Wallet, Landmark, ExternalLink } from "lucide-react";
@@ -21,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 export default function Settings() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { signOut } = useAuth();
   const { company, refetch } = useCompany();
   const { brand } = useBrand();
@@ -102,30 +103,45 @@ export default function Settings() {
   const handleConnectStripe = async () => {
     setConnecting(true);
     try {
-      const { data, error } = await supabase.functions.invoke("stripe-connect-onboard", {
-        body: { return_url: `${window.location.origin}/settings?tab=payments` },
-      });
-      if (error) throw error;
-      if (data?.url) window.location.href = data.url;
+      const data = await callFunction<{ url?: string }>(
+        "stripe-connect-onboard",
+        { return_url: `${window.location.origin}/settings?tab=payments&stripe=return` },
+        "Couldn't reach Stripe. Try again."
+      );
+      if (!data?.url) throw new Error("Couldn't reach Stripe. Try again.");
+      window.location.href = data.url;
     } catch (err: any) {
       toast({ title: "Could not start Stripe onboarding", description: err.message, variant: "destructive" });
-    } finally {
       setConnecting(false);
     }
   };
 
-  const handleRefreshStripeStatus = async () => {
+  const handleRefreshStripeStatus = async (quiet = false) => {
     setRefreshing(true);
     try {
-      await supabase.functions.invoke("stripe-connect-status", { body: {} });
+      await callFunction("stripe-connect-status", {}, "Couldn't check your Stripe status. Try again.");
       await refetch();
-      toast({ title: "Status refreshed" });
+      if (!quiet) toast({ title: "Status refreshed" });
     } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: "Couldn't refresh your Stripe status", description: err.message, variant: "destructive" });
     } finally {
       setRefreshing(false);
     }
   };
+
+  // Back from Stripe's onboarding: ask Stripe for the latest status straight away.
+  useEffect(() => {
+    if (searchParams.get("stripe") !== "return") return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("stripe");
+        return next;
+      },
+      { replace: true }
+    );
+    void handleRefreshStripeStatus(true);
+  }, [searchParams]);
 
 
   const handleSignOut = async () => {
@@ -344,7 +360,7 @@ export default function Settings() {
                       : "Connect Stripe"}
                   </Button>
                   {company?.stripe_account_id && (
-                    <Button variant="outline" onClick={handleRefreshStripeStatus} disabled={refreshing}>
+                    <Button variant="outline" onClick={() => handleRefreshStripeStatus()} disabled={refreshing}>
                       {refreshing && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
                       Refresh status
                     </Button>

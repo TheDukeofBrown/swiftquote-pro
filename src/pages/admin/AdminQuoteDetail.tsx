@@ -80,25 +80,16 @@ export default function AdminQuoteDetail() {
     const fetchData = async () => {
       setLoading(true);
       try {
-        // Fetch quote
-        const { data: quoteData, error: quoteError } = await supabase
-          .from("quotes")
-          .select("*")
-          .eq("id", id)
-          .single();
-
+        // The quote and its firm come from an admin-only lookup: admins have
+        // no direct read of other firms' quotes.
+        const { data: detail, error: quoteError } = await supabase.rpc("admin_get_quote", {
+          p_quote_id: id,
+        });
         if (quoteError) throw quoteError;
-        setQuote(quoteData);
-
-        // Fetch company
-        if (quoteData?.company_id) {
-          const { data: companyData } = await supabase
-            .from("companies")
-            .select("id, business_name, trade")
-            .eq("id", quoteData.company_id)
-            .single();
-          setCompany(companyData);
-        }
+        const found = detail as unknown as { quote: QuoteDetail; company: Company | null } | null;
+        if (!found?.quote) throw new Error("Quote not found");
+        setQuote(found.quote);
+        setCompany(found.company);
 
         // Fetch quote events
         const { data: eventsData } = await supabase

@@ -144,7 +144,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { quoteId, testMode } = await req.json();
+    const body = await req.json().catch(() => ({}));
+    const quoteId = body?.quoteId;
+    // An admin resending for another firm. Proved below, never taken on trust.
+    const adminResend = body?.adminResend === true;
+    const testMode = adminResend ? false : body?.testMode;
     if (!quoteId) {
       return new Response(JSON.stringify({ error: "Quote ID required" }), { 
         status: 400, 
@@ -152,7 +156,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    console.log(`Processing send-quote for ${quoteId}, testMode: ${testMode}`);
+    console.log(`Processing send-quote for ${quoteId}, testMode: ${testMode}, adminResend: ${adminResend}`);
 
     // The web address and sender address come from secrets only. Stop before
     // anything is generated or sent if either is missing.
@@ -170,8 +174,24 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Normal users reach a quote only through their own company. An admin
+    // resend skips that only after the database has confirmed the caller is an
+    // admin (not support) and written the audit log entry.
+    let db = supabase;
+    if (adminResend) {
+      const { error: adminError } = await supabase.rpc("admin_resend_quote", { p_quote_id: quoteId });
+      if (adminError) {
+        console.error("Admin resend refused:", adminError.message);
+        return new Response(JSON.stringify({ error: "Only an admin can resend this quote.", code: "NOT_ADMIN" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      db = serviceClient;
+    }
+
     // Fetch quote
-    const { data: quote, error: quoteError } = await supabase
+    const { data: quote, error: quoteError } = await db
       .from("quotes")
       .select("*")
       .eq("id", quoteId)
@@ -185,13 +205,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Verify quote belongs to user's company
-    const { data: company, error: companyError } = await supabase
-      .from("companies")
-      .select("*")
-      .eq("id", quote.company_id)
-      .eq("user_id", user.id)
-      .single();
+    // Verify quote belongs to user's company (skipped only for a proven admin)
+    let companyQuery = db.from("companies").select("*").eq("id", quote.company_id);
+    if (!adminResend) companyQuery = companyQuery.eq("user_id", user.id);
+    const { data: company, error: companyError } = await companyQuery.single();
 
     if (companyError || !company) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { 
@@ -244,7 +261,7 @@ Deno.serve(async (req) => {
     }
 
     // Fetch quote items
-    const { data: items, error: itemsError } = await supabase
+    const { data: items, error: itemsError } = await db
       .from("quote_items")
       .select("*")
       .eq("quote_id", quoteId)
@@ -252,6 +269,21 @@ Deno.serve(async (req) => {
 
     if (itemsError) {
       console.error("Items fetch error:", itemsError);
+      return new Response(JSON.stringify({ error: "Couldn't load the quote's lines. Try again." }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Lines suggested from notes with no price yet: nothing goes to the customer.
+    if ((items || []).some((item: { needs_price?: boolean }) => item.needs_price === true)) {
+      return new Response(JSON.stringify({
+        error: "Add a price to every line before sending.",
+        code: "NEEDS_PRICE",
+      }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const logo = await fetchLogo(company.logo_url);
@@ -389,8 +421,10 @@ Deno.serve(async (req) => {
       test_mode: testMode || false,
     });
 
-    // Update quote status to "sent" ONLY after email succeeds
-    const { error: updateError } = await supabase
+    // Update quote status to "sent" ONLY after email succeeds.
+    // An admin resend never undoes the customer's answer.
+    const keepAnswer = adminResend && (quote.status === "accepted" || quote.status === "declined");
+    const { error: updateError } = keepAnswer ? { error: null } : await db
       .from("quotes")
       .update({ 
         status: "sent",
@@ -401,7 +435,7 @@ Deno.serve(async (req) => {
     if (updateError) {
       console.error("Quote status update error:", updateError);
       // Email was sent but status update failed - log but don't fail
-    } else {
+    } else if (!keepAnswer) {
       // Log status change event
       await logQuoteEvent(serviceClient, company.id, quoteId, "status_changed", {
         from: quote.status,
@@ -410,11 +444,11 @@ Deno.serve(async (req) => {
     }
 
     // Increment usage
-    await supabase.rpc("increment_usage", { 
+    await db.rpc("increment_usage", { 
       p_company_id: company.id, 
       p_metric: "quotes_sent" 
     });
-    await supabase.rpc("increment_usage", { 
+    await db.rpc("increment_usage", { 
       p_company_id: company.id, 
       p_metric: "pdfs_generated" 
     });

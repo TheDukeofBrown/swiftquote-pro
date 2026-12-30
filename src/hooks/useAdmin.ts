@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { callFunction } from "@/lib/quoteDelivery";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -289,27 +290,16 @@ export function useAdminActions() {
     return data;
   };
 
+  /**
+   * The server checks the caller is an admin (not support), writes the audit
+   * log entry and then sends. Nothing here is trusted.
+   */
   const resendQuote = async (quoteId: string) => {
-    // First validate with RPC
-    const { data, error } = await supabase.rpc("admin_resend_quote", {
-      p_quote_id: quoteId,
-    });
-    if (error) throw error;
-    
-    // Then trigger the edge function
-    const { data: session } = await supabase.auth.getSession();
-    const response = await supabase.functions.invoke("send-quote", {
-      body: { quoteId },
-      headers: {
-        Authorization: `Bearer ${session.session?.access_token}`,
-      },
-    });
-
-    if (response.error) {
-      throw new Error(response.error.message);
-    }
-
-    return data;
+    return callFunction<{ success: boolean; message?: string }>(
+      "send-quote",
+      { quoteId, adminResend: true },
+      "The quote email didn't send."
+    );
   };
 
   /** until: null means no end date. Written to the audit log by the database. */

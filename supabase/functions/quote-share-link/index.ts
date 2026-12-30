@@ -95,6 +95,23 @@ Deno.serve(async (req) => {
       return json({ error: "Your account is read-only. Subscribe to share quotes.", code: "READ_ONLY" }, 403);
     }
 
+    // Lines suggested from notes with no price yet: a draft can't go out.
+    if (quote.status === "draft") {
+      const { data: unpriced, error: unpricedError } = await admin
+        .from("quote_items")
+        .select("id")
+        .eq("quote_id", quoteId)
+        .eq("needs_price", true)
+        .limit(1);
+      if (unpricedError) {
+        console.error("Line check failed:", unpricedError);
+        return json({ error: "Couldn't check the quote's lines. Try again." }, 500);
+      }
+      if (unpriced && unpriced.length > 0) {
+        return json({ error: "Add a price to every line before sharing.", code: "NEEDS_PRICE" }, 400);
+      }
+    }
+
     if (!token) {
       const { data: created, error: tokenError } = await admin
         .from("quote_tokens")

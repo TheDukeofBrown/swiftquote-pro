@@ -36,6 +36,20 @@
       "when": 1798635997820,
       "tag": "0004_one_plan_access_rules_and_stripe_events",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798645941530,
+      "tag": "0005_notes_to_quote_needs_price_and_daily_allowance",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798646720893,
+      "tag": "0006_admin_get_quote",
+      "breakpoints": true
     }
   ]
 }
