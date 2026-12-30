@@ -1,5 +1,5 @@
 // One-off set-up, super admin only: makes sure the QuoteProper product and its
-// two prices exist in whichever Stripe account STRIPE_SECRET_KEY belongs to.
+// two prices exist in whichever Stripe account QUOTEPROPER_STRIPE_KEY belongs to.
 // Safe to run again: it only creates what is missing.
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { getStripe, PRICE_LOOKUP_KEYS, StripeConfigError } from "../_shared/stripe.ts";

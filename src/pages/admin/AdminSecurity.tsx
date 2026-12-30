@@ -234,7 +234,7 @@ export default function AdminSecurity() {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
-                  <span>Server-side secrets only (RESEND_API_KEY, STRIPE_SECRET_KEY)</span>
+                  <span>Server-side secrets only (RESEND_API_KEY, QUOTEPROPER_STRIPE_KEY)</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />

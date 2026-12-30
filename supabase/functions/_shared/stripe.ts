@@ -9,15 +9,16 @@ export class StripeConfigError extends Error {
 }
 
 /**
- * The Stripe client. Only sandbox keys are accepted until the project secret
+ * The only place a Stripe client is created. It reads QUOTEPROPER_STRIPE_KEY
+ * and nothing else. Only sandbox keys are accepted until the project secret
  * STRIPE_ALLOW_LIVE is set to "true".
  */
 export function getStripe(): Stripe {
-  const key = (Deno.env.get("STRIPE_SECRET_KEY") || "").trim();
-  if (!key) throw new StripeConfigError("STRIPE_SECRET_KEY is not set.");
+  const key = (Deno.env.get("QUOTEPROPER_STRIPE_KEY") || "").trim();
+  if (!key) throw new StripeConfigError("QUOTEPROPER_STRIPE_KEY is not set.");
   const sandbox = key.startsWith("sk_test_") || key.startsWith("rk_test_");
   if (!sandbox && Deno.env.get("STRIPE_ALLOW_LIVE") !== "true") {
-    throw new StripeConfigError("STRIPE_SECRET_KEY is not a sandbox key. Only sandbox keys are allowed for now.");
+    throw new StripeConfigError("QUOTEPROPER_STRIPE_KEY is not a sandbox key. Only sandbox keys are allowed for now.");
   }
   return new Stripe(key, {
     apiVersion: "2025-08-27.basil",

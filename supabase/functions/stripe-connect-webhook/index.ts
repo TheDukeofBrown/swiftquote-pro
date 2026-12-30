@@ -7,9 +7,12 @@ import type Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { claimEvent, readSignedEvent, releaseEvent } from "../_shared/stripe.ts";
 import { escapeHtml, getEmailConfig } from "../_shared/email.ts";
+import { isPossibleDoublePayment } from "./match-payment.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const gbp = (n: number) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n);
@@ -132,12 +135,30 @@ Deno.serve(async (req) => {
     };
 
     // Our own saved record decides, not what the event claims.
-    const { data: payment, error: paymentError } = await admin
+    const PAYMENT_COLUMNS = "id, quote_id, company_id, amount, currency, status, stripe_checkout_session_id";
+    const { data: bySession, error: paymentError } = await admin
       .from("quote_payments")
-      .select("id, quote_id, company_id, amount, currency, status")
+      .select(PAYMENT_COLUMNS)
       .eq("stripe_checkout_session_id", s.id)
       .maybeSingle();
     if (paymentError) throw new Error(`Payment lookup failed: ${paymentError.message}`);
+    let payment = bySession;
+
+    // A checkout opened before a newer one replaced it on our record: find the
+    // payment by the id we put on the session. Every check below still applies.
+    if (!payment) {
+      const metaId = s.metadata?.quote_payment_id;
+      if (metaId && UUID.test(metaId)) {
+        const { data: byMeta, error: metaError } = await admin
+          .from("quote_payments")
+          .select(PAYMENT_COLUMNS)
+          .eq("id", metaId)
+          .maybeSingle();
+        if (metaError) throw new Error(`Payment lookup failed: ${metaError.message}`);
+        payment = byMeta;
+        if (payment) console.log("[CONNECT-WH] Payment found by its id, not its saved session", { session: s.id, payment: payment.id });
+      }
+    }
     if (!payment) return reject("no saved payment has this checkout session");
     if (s.metadata?.quote_payment_id && s.metadata.quote_payment_id !== payment.id) {
       return reject("payment id does not match the saved session");
@@ -158,12 +179,29 @@ Deno.serve(async (req) => {
       return reject("currency does not match");
     }
 
+    // Already paid through another checkout: the customer may have paid twice.
+    // The record is left exactly as it is for a person to sort out.
+    if (isPossibleDoublePayment(payment, s.id)) {
+      console.error("[CONNECT-WH] POSSIBLE DOUBLE PAYMENT: this payment is already marked paid by a different checkout. Record not changed.", {
+        payment_id: payment.id,
+        quote_id: payment.quote_id,
+        company_id: payment.company_id,
+        paid_by_session: payment.stripe_checkout_session_id,
+        second_session: s.id,
+        second_payment_intent: typeof s.payment_intent === "string" ? s.payment_intent : null,
+        amount_total: s.amount_total,
+        account: event.account,
+      });
+      return json({ received: true, ignored: "possible double payment" });
+    }
+
     if (payment.status !== "paid") {
       const { error } = await admin
         .from("quote_payments")
         .update({
           status: "paid",
           paid_at: new Date().toISOString(),
+          stripe_checkout_session_id: s.id,
           stripe_payment_intent_id: typeof s.payment_intent === "string" ? s.payment_intent : null,
         })
         .eq("id", payment.id);

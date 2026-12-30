@@ -58,6 +58,8 @@ Deno.serve(async (req) => {
       line_items: [{ price: price.id, quantity: 1 }],
       subscription_data: { metadata, ...(deferUntil ? { trial_end: deferUntil } : {}) },
       metadata,
+      // Always charge and show the price in pounds, wherever the buyer is.
+      adaptive_pricing: { enabled: false },
       success_url: `${frontendUrl}/billing?success=true`,
       cancel_url: `${frontendUrl}/billing?canceled=true`,
     });

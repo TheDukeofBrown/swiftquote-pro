@@ -4,7 +4,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.23.8";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { getStripe, StripeConfigError } from "../_shared/stripe.ts";
+import { savedSessionAction } from "./saved-session.ts";
 
 // Anything else in the body (amount, stage, payment id) is ignored.
 const BodySchema = z.object({ token: z.string().uuid() });
@@ -19,8 +20,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) return json({ error: "Online payment isn't available." }, 500);
+    const stripe = getStripe();
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
       auth: { persistSession: false },
     });
@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
 
     const { data: payments, error: paymentsError } = await admin
       .from("quote_payments")
-      .select("id, stage_label, amount, status")
+      .select("id, stage_label, amount, status, stripe_checkout_session_id")
       .eq("quote_id", quote.id);
     if (paymentsError) throw paymentsError;
     const isPaid = (label: string) => (payments || []).some((p) => p.stage_label === label && p.status === "paid");
@@ -85,6 +85,39 @@ Deno.serve(async (req) => {
 
     // One pending row per stage, always carrying the saved amount.
     let payment = (payments || []).find((p) => p.stage_label === label && p.status === "pending") ?? null;
+    const stripeAccount = company.stripe_account_id;
+    const amountPence = Math.round(amount * 100);
+
+    // A checkout already opened for this payment is reused, replaced or, if it
+    // has been paid, final. It is never silently overwritten.
+    if (payment?.stripe_checkout_session_id) {
+      const savedId = payment.stripe_checkout_session_id as string;
+      const fetchSaved = async () => {
+        try {
+          return await stripe.checkout.sessions.retrieve(savedId, {}, { stripeAccount });
+        } catch (e) {
+          // A session Stripe doesn't know on this account can't be paid.
+          if ((e as { code?: string }).code === "resource_missing") return null;
+          throw e;
+        }
+      };
+      let saved = await fetchSaved();
+      let action = savedSessionAction(saved, amountPence);
+      if (action === "reuse") return json({ url: saved!.url });
+      if (action === "expire") {
+        try {
+          await stripe.checkout.sessions.expire(savedId, {}, { stripeAccount });
+        } catch (e) {
+          // It may have been paid or closed in the meantime: look again.
+          console.error("[BOOKING-CHECKOUT] Could not expire session", savedId, (e as Error).message);
+          saved = await fetchSaved();
+          action = savedSessionAction(saved, amountPence);
+          if (action === "reuse" || action === "expire") throw e;
+        }
+      }
+      if (action === "already_paid") return refuse("This payment has already been made");
+    }
+
     if (payment) {
       if (Number(payment.amount) !== amount) {
         const { error } = await admin.from("quote_payments").update({ amount, currency: "gbp" }).eq("id", payment.id);
@@ -94,14 +127,13 @@ Deno.serve(async (req) => {
       const { data, error } = await admin
         .from("quote_payments")
         .insert({ quote_id: quote.id, company_id: quote.company_id, stage_label: label, amount, currency: "gbp", status: "pending" })
-        .select("id, stage_label, amount, status")
+        .select("id, stage_label, amount, status, stripe_checkout_session_id")
         .single();
       if (error) throw error;
       payment = data;
     }
 
     const origin = req.headers.get("origin") || "";
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
     const metadata = { quote_id: quote.id, quote_payment_id: payment!.id, company_id: company.id };
 
     const session = await stripe.checkout.sessions.create(
@@ -114,7 +146,7 @@ Deno.serve(async (req) => {
             quantity: 1,
             price_data: {
               currency: "gbp",
-              unit_amount: Math.round(amount * 100),
+              unit_amount: amountPence,
               product_data: {
                 name: `${label} — Quote ${quote.reference}`,
                 description: `Payment to ${company.business_name}`,
@@ -127,7 +159,7 @@ Deno.serve(async (req) => {
         metadata,
         payment_intent_data: { metadata },
       },
-      { stripeAccount: company.stripe_account_id }
+      { stripeAccount }
     );
 
     const { error: saveError } = await admin
@@ -138,6 +170,10 @@ Deno.serve(async (req) => {
 
     return json({ url: session.url });
   } catch (e) {
+    if (e instanceof StripeConfigError) {
+      console.error("[BOOKING-CHECKOUT]", e.message);
+      return json({ error: "Online payment isn't available." }, 500);
+    }
     console.error("[BOOKING-CHECKOUT]", (e as Error).message);
     return json({ error: "Couldn't start the payment. Try again." }, 500);
   }

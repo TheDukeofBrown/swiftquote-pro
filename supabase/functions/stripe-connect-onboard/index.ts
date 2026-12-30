@@ -1,7 +1,7 @@
 // Stripe Connect onboarding — Accounts v2, direct charges, fees on connected account.
 // Hosted onboarding via accountLinks.create. No OAuth, no client_id.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { getStripe } from "../_shared/stripe.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 
 const corsHeaders = {
@@ -17,8 +17,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("STRIPE_SECRET_KEY not set");
+    const stripe = getStripe();
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("Missing Authorization header");
@@ -51,8 +50,6 @@ serve(async (req) => {
       .maybeSingle();
     if (cErr) throw cErr;
     if (!company) throw new Error("No company for user");
-
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
 
     let accountId = company.stripe_account_id as string | null;
 
