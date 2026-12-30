@@ -84,3 +84,31 @@ describe("new passwords", () => {
     expect(newPasswordSchema.safeParse("12345678").success).toBe(true);
   });
 });
+
+describe("subscription cancelled during the free trial", () => {
+  const cancelled: CompanyAccess = {
+    ...base,
+    plan: "pro",
+    billing_interval: "month",
+    has_subscription: true,
+    cancel_at_period_end: true,
+  };
+
+  it("never promises a first payment on the billing page", () => {
+    const plan = describePlan(cancelled);
+    expect(plan.headline).toBe("Free trial");
+    expect(plan.detail).toBe(
+      "Subscription cancelled. 14 days left. Your trial ends on 13 January 2027 and you won't be charged."
+    );
+  });
+
+  it("says so in the banner instead of 'Your plan starts when it ends'", () => {
+    expect(accessMessage(cancelled)?.text).toBe(
+      "Free trial: 14 days left. Your subscription is cancelled, so you won't be charged."
+    );
+  });
+
+  it("still promises the first payment while the subscription is not cancelled", () => {
+    expect(describePlan({ ...cancelled, cancel_at_period_end: false }).detail).toMatch(/first payment is on 13 January 2027/);
+  });
+});

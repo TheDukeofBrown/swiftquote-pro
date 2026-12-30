@@ -15,6 +15,13 @@ export function accessMessage(access: CompanyAccess): { text: string; action: st
     case "active":
       return null;
     case "trial":
+      if (access.has_subscription && access.cancel_at_period_end) {
+        return {
+          text: `Free trial: ${days(access.days_left)} left. Your subscription is cancelled, so you won't be charged.`,
+          action: null,
+          urgent: false,
+        };
+      }
       return access.has_subscription
         ? { text: `Free trial: ${days(access.days_left)} left. Your plan starts when it ends.`, action: null, urgent: false }
         : { text: `Free trial: ${days(access.days_left)} left.`, action: "Subscribe", urgent: false };

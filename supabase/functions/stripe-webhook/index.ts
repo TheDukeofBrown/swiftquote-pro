@@ -10,6 +10,7 @@ import {
   readSignedEvent,
   releaseEvent,
 } from "../_shared/stripe.ts";
+import { paidUpUntil } from "./paid-up.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -89,7 +90,7 @@ Deno.serve(async (req) => {
 
     // Always save what Stripe says now, not what this event said then, so
     // late or out-of-order events can't put old data back.
-    const sub = await stripe.subscriptions.retrieve(subscriptionId);
+    const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["latest_invoice"] });
     const customerId = idOf(sub.customer);
 
     const { data: row, error: rowError } = await admin
@@ -125,7 +126,13 @@ Deno.serve(async (req) => {
       stripe_subscription_created: createdAt,
       status,
       current_period_start: isoFromUnix(item?.current_period_start),
-      current_period_end: isoFromUnix(item?.current_period_end),
+      current_period_end: paidUpUntil(
+        status,
+        isoFromUnix(item?.current_period_end),
+        isoFromUnix(sub.ended_at),
+        // deno-lint-ignore no-explicit-any
+        typeof sub.latest_invoice === "object" ? (sub.latest_invoice as any)?.status ?? null : null
+      ),
       cancel_at_period_end: status !== "canceled" && (sub.cancel_at_period_end === true || !!sub.cancel_at),
       canceled_at: isoFromUnix(sub.canceled_at),
       past_due_since: status === "past_due" ? row.past_due_since ?? isoFromUnix(event.created) : null,

@@ -36,6 +36,12 @@ export function describePlan(access: CompanyAccess): { headline: string; detail:
           : `Renews on ${longDate(access.current_period_end)}.`,
       };
     case "trial":
+      if (access.has_subscription && access.cancel_at_period_end) {
+        return {
+          headline: "Free trial",
+          detail: `Subscription cancelled. ${days(access.days_left)} left. Your trial ends on ${longDate(access.trial_ends_at)} and you won't be charged.`,
+        };
+      }
       return access.has_subscription
         ? {
             headline: `${PLAN.name}${price ? `, ${price}` : ""}`,
