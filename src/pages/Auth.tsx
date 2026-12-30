@@ -79,18 +79,22 @@ export default function Auth() {
   };
 
   return (
-    <div className="dark min-h-screen flex items-center justify-center bg-background text-foreground p-4">
-      <div className="w-full max-w-md animate-fade-in">
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 mb-4">
+    <div className="dark min-h-screen flex flex-col bg-background text-foreground">
+      <header>
+        <div className="mx-auto flex h-[76px] max-w-[1240px] items-center px-[clamp(20px,5vw,72px)]">
+          <Link to="/" className="rounded-sm">
             <BrandLogo size="lg" tone="dark" />
           </Link>
-          <p className="text-muted-foreground">{platformBrand.tagline}</p>
         </div>
+        <div className="hazard-stripe thin" aria-hidden="true" />
+      </header>
+      <div className="flex flex-1 items-center justify-center p-4">
+      <div className="w-full max-w-md animate-fade-in">
+        <p className="mb-6 text-center text-muted-foreground">{platformBrand.tagline}</p>
 
         <Card>
           <CardHeader className="space-y-1">
-            <CardTitle className="text-2xl text-center">Welcome to {platformBrand.name}</CardTitle>
+            <CardTitle className="headline text-3xl text-center">Welcome to {platformBrand.name}</CardTitle>
             <CardDescription className="text-center">
               Sign in, or create your {platformBrand.name} account
             </CardDescription>
@@ -178,6 +182,7 @@ export default function Auth() {
             </Tabs>
           </CardContent>
         </Card>
+      </div>
       </div>
     </div>
   );

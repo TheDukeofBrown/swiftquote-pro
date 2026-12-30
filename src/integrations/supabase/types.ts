@@ -309,6 +309,30 @@ export type Database = {
           },
         ]
       }
+      quote_counters: {
+        Row: {
+          company_id: string
+          last_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          last_number?: number
+        }
+        Update: {
+          company_id?: string
+          last_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_counters_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quote_events: {
         Row: {
           company_id: string

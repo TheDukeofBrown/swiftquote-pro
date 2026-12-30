@@ -10,49 +10,49 @@ interface BrandLogoProps {
 }
 
 const sizeClasses = {
-  sm: { badge: "w-7 h-7", text: "text-base" },
-  md: { badge: "w-8 h-8", text: "text-lg" },
-  lg: { badge: "w-10 h-10", text: "text-2xl" },
+  sm: "text-[17px]",
+  md: "text-[21px]",
+  lg: "text-[25px]",
 };
 
 /** The yellow rounded square with a bold black tick. Used alone as the app icon. */
 export function LogoBadge({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" className={cn("shrink-0", className)} aria-hidden="true">
-      <rect width="64" height="64" rx="14" className="fill-brand-yellow" />
+    <svg viewBox="0 0 100 100" className={cn("shrink-0", className)} aria-hidden="true">
+      <rect width="100" height="100" rx="24" fill="hsl(var(--brand-yellow))" />
       <path
-        d="M16 33.5 27 44.5 48.5 20.5"
+        d="M24 53 42 71 77 30"
         fill="none"
-        className="stroke-brand-ink"
-        strokeWidth="9"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
+        stroke="hsl(var(--brand-black))"
+        strokeWidth="13"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );
 }
 
+/** Quote + Proper. Takes its size from the surrounding font size. */
+export function Wordmark({ tone = "light" }: { tone?: "dark" | "light" }) {
+  return (
+    <span className={tone === "dark" ? "text-brand-paper" : "text-brand-ink"}>
+      Quote
+      <span className={tone === "dark" ? "text-brand-yellow" : undefined}>Proper</span>
+    </span>
+  );
+}
+
 const BrandLogo = forwardRef<HTMLDivElement, BrandLogoProps>(
-  ({ size = "md", tone = "light", showText = true, className }, ref) => {
-    const sizes = sizeClasses[size];
-    return (
-      <div ref={ref} className={cn("flex items-center gap-2", className)} aria-label="QuoteProper">
-        <LogoBadge className={sizes.badge} />
-        {showText && (
-          <span
-            className={cn(
-              "wordmark",
-              sizes.text,
-              tone === "dark" ? "text-brand-paper" : "text-brand-ink"
-            )}
-          >
-            Quote
-            <span className={tone === "dark" ? "text-brand-yellow" : undefined}>Proper</span>
-          </span>
-        )}
-      </div>
-    );
-  }
+  ({ size = "md", tone = "light", showText = true, className }, ref) => (
+    <div
+      ref={ref}
+      className={cn("wordmark inline-flex items-center gap-[0.42em] whitespace-nowrap", sizeClasses[size], className)}
+      aria-label="QuoteProper"
+    >
+      <LogoBadge className="h-[1.3em] w-[1.3em]" />
+      {showText && <Wordmark tone={tone} />}
+    </div>
+  )
 );
 
 BrandLogo.displayName = "BrandLogo";

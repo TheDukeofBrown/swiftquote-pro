@@ -1,9 +1,10 @@
-# Roadmap — Prompt 1 (QuoteProper)
+# Roadmap — fixes and homepage (30 Dec brief)
 
-Done: A1–A9 fixes, B new look, C shared menu with Customers and Price list, D honest front page. Email sending re-tested with the new Resend key.
+Done: A1–A6 fixes, B homepage from the supplied design file, font width 100, trade pages, sign-in page; tests run.
 
 Open
-- [ ] quoteproper.co.uk is still setting up; emailed links open only once it is live. Waits on DNS.
-- [ ] Not checked from here: the received email's From and Reply-To as shown in an inbox (Wayne to look at the test email).
-- [ ] New-account journey (sign up → onboarding → sign out → sign in → dashboard) not driven end to end: sign-up needs a confirmed email.
-- [ ] Prompt 2 (parts that switch on, three more trades) — not started, by Wayne's choice.
+- [ ] quoteproper.co.uk still setting up (DNS); emailed and PDF links open only once it is live.
+- [ ] Received email's From / Reply-To not checked in an inbox (Wayne to look).
+- [ ] New-account journey not driven with a real new account (trial checked by dry run only).
+- [ ] Test quotes left behind because sent quotes keep their history: BRO-0006, BRO-0007, BRO-0008, BRO-0012 (all labelled QPTEST).
+- [ ] Prompt 2 not started, by Wayne's choice. Not published, by Wayne's instruction.

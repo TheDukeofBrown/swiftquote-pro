@@ -187,10 +187,9 @@ Deno.serve(async (req) => {
 
     const url = new URL(req.url);
     const token = url.searchParams.get("token");
-    // Legacy support: also accept id param for backward compatibility during migration
-    const legacyId = url.searchParams.get("id");
 
-    if (!token && !legacyId) {
+    // Only a customer link (token) opens a quote. A quote id never does.
+    if (!token) {
       return new Response(
         JSON.stringify({ error: "Token required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -201,7 +200,7 @@ Deno.serve(async (req) => {
     const clientIP = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || 
                      req.headers.get("cf-connecting-ip") || "unknown";
     const ipHash = await hashIP(clientIP);
-    const rateLimitKey = token || legacyId || "unknown";
+    const rateLimitKey = token;
 
     const rateCheck = await checkRateLimit(supabase, rateLimitKey, ipHash);
     if (!rateCheck.allowed) {
@@ -220,63 +219,56 @@ Deno.serve(async (req) => {
       );
     }
 
-    let quoteId: string;
+    // Token-based lookup
+    const { data: tokenRecord, error: tokenError } = await supabase
+      .from("quote_tokens")
+      .select("quote_id, expires_at, revoked_at")
+      .eq("token", token)
+      .maybeSingle();
 
-    if (token) {
-      // Token-based lookup
-      const { data: tokenRecord, error: tokenError } = await supabase
-        .from("quote_tokens")
-        .select("quote_id, expires_at, revoked_at")
-        .eq("token", token)
-        .maybeSingle();
-
-      if (tokenError || !tokenRecord) {
-        return new Response(
-          JSON.stringify({ error: "Quote not found" }),
-          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      if (tokenRecord.revoked_at) {
-        return new Response(
-          JSON.stringify({ error: "This quote link has been revoked. Please contact the business for a new link.", code: "TOKEN_REVOKED" }),
-          { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      if (new Date(tokenRecord.expires_at) < new Date()) {
-        // Fetch company name for friendly message
-        const { data: quote } = await supabase
-          .from("quotes")
-          .select("company_id")
-          .eq("id", tokenRecord.quote_id)
-          .maybeSingle();
-        
-        let companyName = "the business";
-        if (quote) {
-          const { data: company } = await supabase
-            .from("companies")
-            .select("business_name")
-            .eq("id", quote.company_id)
-            .maybeSingle();
-          if (company) companyName = company.business_name;
-        }
-
-        return new Response(
-          JSON.stringify({ 
-            error: `This quote link has expired. Please contact ${companyName} for a new link.`,
-            code: "TOKEN_EXPIRED",
-            company_name: companyName
-          }),
-          { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      quoteId = tokenRecord.quote_id;
-    } else {
-      // Legacy ID-based lookup (backward compatibility)
-      quoteId = legacyId!;
+    if (tokenError || !tokenRecord) {
+      return new Response(
+        JSON.stringify({ error: "Quote not found" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
+
+    if (tokenRecord.revoked_at) {
+      return new Response(
+        JSON.stringify({ error: "This quote link has been revoked. Please contact the business for a new link.", code: "TOKEN_REVOKED" }),
+        { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (new Date(tokenRecord.expires_at) < new Date()) {
+      // Fetch company name for friendly message
+      const { data: quote } = await supabase
+        .from("quotes")
+        .select("company_id")
+        .eq("id", tokenRecord.quote_id)
+        .maybeSingle();
+      
+      let companyName = "the business";
+      if (quote) {
+        const { data: company } = await supabase
+          .from("companies")
+          .select("business_name")
+          .eq("id", quote.company_id)
+          .maybeSingle();
+        if (company) companyName = company.business_name;
+      }
+
+      return new Response(
+        JSON.stringify({ 
+          error: `This quote link has expired. Please contact ${companyName} for a new link.`,
+          code: "TOKEN_EXPIRED",
+          company_name: companyName
+        }),
+        { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const quoteId: string = tokenRecord.quote_id;
 
     // GET - Fetch quote for viewing
     if (req.method === "GET") {
@@ -387,6 +379,14 @@ Deno.serve(async (req) => {
         );
       }
 
+      // A draft hasn't been sent, so it can't be answered.
+      if (quote.status === "draft") {
+        return new Response(
+          JSON.stringify({ error: "This quote is not yet available" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
       // Prevent multiple accepts/declines
       if (quote.status === "accepted" || quote.status === "declined") {
         return new Response(
@@ -408,7 +408,7 @@ Deno.serve(async (req) => {
         .from("quotes")
         .update(updateData)
         .eq("id", quoteId)
-        .not("status", "in", "(accepted,declined)")
+        .not("status", "in", "(accepted,declined,draft)")
         .select("id");
 
       if (updateError) {

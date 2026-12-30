@@ -1,79 +1,111 @@
-import { Link } from "react-router-dom";
-import { Phone } from "lucide-react";
-import BrandLogo from "@/components/BrandLogo";
-import { buttonVariants } from "@/components/ui/button";
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { LogoBadge, Wordmark } from "@/components/BrandLogo";
 import { platformBrand } from "@/config/brands";
-import { cn } from "@/lib/utils";
 
-export const WAYNE_PHONE_DISPLAY = "07346 822659";
-export const WAYNE_PHONE_HREF = "tel:+447346822659";
-
-export function TalkToWayne({
-  size = "lg",
-  showNumber = false,
-  className,
-}: {
-  size?: "sm" | "default" | "lg";
-  showNumber?: boolean;
-  className?: string;
-}) {
+/** Logo and wordmark as one line; its size comes from the font size around it. */
+export function Lockup() {
   return (
-    <a href={WAYNE_PHONE_HREF} className={cn(buttonVariants({ size }), className)}>
-      <Phone className="w-4 h-4 mr-2" aria-hidden="true" />
-      Talk to Wayne
-      {showNumber && <span className="ml-2 font-normal tabular-nums">{WAYNE_PHONE_DISPLAY}</span>}
-    </a>
+    <>
+      <LogoBadge />
+      <Wordmark tone="dark" />
+    </>
+  );
+}
+
+/** Goes to the trade section: a jump on the homepage, /#trades from elsewhere. */
+export function TradesLink({ className, children }: { className?: string; children: ReactNode }) {
+  const { pathname } = useLocation();
+  if (pathname === "/") {
+    return (
+      <a href="#trades" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to="/#trades" className={className}>
+      {children}
+    </Link>
   );
 }
 
 export function PublicHeader() {
   return (
-    <header className="border-b border-border">
-      <div className="container flex items-center justify-between h-16 gap-3">
-        <Link to="/" className="rounded-sm">
-          <BrandLogo size="md" tone="dark" />
-        </Link>
-        <div className="flex items-center gap-1 sm:gap-3">
-          <Link to="/auth" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            Sign in
+    <>
+      <header className="site-header ink">
+        <div className="wrap">
+          <Link to="/" className="lockup" aria-label="QuoteProper home">
+            <Lockup />
           </Link>
-          <TalkToWayne size="sm" className="hidden sm:inline-flex" />
+          <nav>
+            <Link to="/auth" className="signin">
+              Sign in
+            </Link>
+            <TradesLink className="btn small">Get started</TradesLink>
+          </nav>
         </div>
-      </div>
-    </header>
+      </header>
+      <div className="hazard-stripe thin" aria-hidden="true" />
+    </>
   );
 }
 
-export function FirstFirmsCta() {
+/** The big faint logo behind a dark section. */
+export function GhostTick() {
+  return <LogoBadge className="ghost" />;
+}
+
+export function SectionLabel({ number, children }: { number: string; children: ReactNode }) {
   return (
-    <section className="py-16 md:py-20">
-      <div className="container max-w-2xl text-center">
-        <h2 className="headline text-3xl md:text-4xl mb-4">We're taking on our first few firms</h2>
-        <p className="text-muted-foreground mb-8">
-          Ring Wayne and he'll get you set up. Already with us? Sign in.
-        </p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <TalkToWayne showNumber />
-          <Link to="/auth" className={buttonVariants({ variant: "outline", size: "lg" })}>
-            Sign in
-          </Link>
-        </div>
+    <div className="label">
+      <b>{number}</b> {children}
+    </div>
+  );
+}
+
+const TAPE = Array(8).fill("Quote it · Send it · Done proper").join(" · ");
+
+/** Tape, closing call to action and the stripe above the footer. */
+export function ClosingSection({ primary }: { primary: ReactNode }) {
+  return (
+    <>
+      <div className="tape display" aria-hidden="true">
+        {TAPE}
       </div>
-    </section>
+      <section className="close ink pad">
+        <GhostTick />
+        <div className="wrap">
+          <h2>
+            Get your next quote <span className="y">done proper.</span>
+          </h2>
+          <div className="row">
+            {primary}
+            <Link to="/auth" className="btn line">
+              Sign in
+            </Link>
+          </div>
+        </div>
+      </section>
+      <div className="hazard-stripe" aria-hidden="true" />
+    </>
   );
 }
 
 export function PublicFooter() {
   return (
-    <footer>
-      <div className="hazard-stripe" aria-hidden="true" />
-      <div className="container py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-baseline gap-2">
-          <BrandLogo size="sm" tone="dark" />
-          <span className="text-xs text-muted-foreground">{platformBrand.byline}</span>
+    <footer className="site-footer ink">
+      <div className="wrap">
+        <div className="lockup" aria-label="QuoteProper">
+          <Lockup />
         </div>
-        <p className="text-sm text-muted-foreground text-center">{platformBrand.tagline}</p>
-        <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} {platformBrand.name}</p>
+        <div className="foot">
+          <span>Quoting for UK trades</span>
+          <span>{platformBrand.byline}</span>
+          <span>
+            © {new Date().getFullYear()} {platformBrand.name}
+          </span>
+        </div>
       </div>
     </footer>
   );

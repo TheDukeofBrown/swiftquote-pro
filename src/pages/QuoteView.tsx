@@ -310,6 +310,9 @@ export default function QuoteView() {
   const brandName = quote.company?.trade ? tradeNames[quote.company.trade] : "QuoteProper";
   const isResolved = quote.status === "accepted" || quote.status === "declined";
   const stripeConnected = quote.company?.stripe_connect_status === "active";
+  const hasBankDetails = Boolean(
+    quote.company?.bank_sort_code && quote.company?.bank_account_number
+  );
 
   const bookingAmount = Number(quote.booking_payment_amount || 0);
   const remainder = Math.max(quote.total - bookingAmount, 0);
@@ -438,7 +441,9 @@ export default function QuoteView() {
           </Button>
           {!stripeConnected && (
             <p className="text-xs text-center text-muted-foreground">
-              Payment by bank transfer — details shown after acceptance.
+              {hasBankDetails
+                ? "Payment by bank transfer — details shown after acceptance."
+                : `${quote.company?.business_name || "The business"} will send you their payment details.`}
             </p>
           )}
         </div>
@@ -671,25 +676,29 @@ export default function QuoteView() {
               <p className="text-sm text-amber-900 dark:text-amber-200">
                 Your {bankFallback.label} of{" "}
                 <strong>{formatCurrency(bankFallback.amount)}</strong> is due before work
-                starts. Please transfer to:
+                starts.{hasBankDetails ? " Please transfer to:" : ""}
               </p>
-              <div className="grid grid-cols-2 gap-3 text-sm bg-background rounded-md p-3 border border-amber-200">
-                <div>
-                  <div className="text-xs text-muted-foreground">Sort code</div>
-                  <div className="font-mono font-semibold">
-                    {quote.company?.bank_sort_code || "—"}
+              {hasBankDetails ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3 text-sm bg-background rounded-md p-3 border border-amber-200">
+                    <div>
+                      <div className="text-xs text-muted-foreground">Sort code</div>
+                      <div className="font-mono font-semibold">{quote.company?.bank_sort_code}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground">Account number</div>
+                      <div className="font-mono font-semibold">{quote.company?.bank_account_number}</div>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground">Account number</div>
-                  <div className="font-mono font-semibold">
-                    {quote.company?.bank_account_number || "—"}
-                  </div>
-                </div>
-              </div>
-              <p className="text-xs text-amber-800 dark:text-amber-300">
-                Use reference: <strong>{quote.reference}</strong>
-              </p>
+                  <p className="text-xs text-amber-800 dark:text-amber-300">
+                    Use reference: <strong>{quote.reference}</strong>
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+                  {quote.company?.business_name || "The business"} will send you their payment details.
+                </p>
+              )}
             </CardContent>
           </Card>
         )}

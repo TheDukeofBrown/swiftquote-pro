@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@4.0.0";
-import { jsPDF } from "https://esm.sh/jspdf@2.5.1";
+import { buildQuotePdf, fetchLogo } from "../_shared/quote-pdf.ts";
 import { escapeHtml, getEmailConfig, MissingConfigError, safeSenderName } from "../_shared/email.ts";
 
 const corsHeaders = {
@@ -45,25 +45,6 @@ interface Company {
   vat_rate: number | null;
   logo_url: string | null;
 }
-
-// Trade brand colors and names
-const tradeColors: Record<string, [number, number, number]> = {
-  plumber: [56, 189, 248],
-  electrician: [59, 130, 246],
-  plasterer: [100, 116, 139],
-  builder: [51, 65, 85],
-  painter: [20, 184, 166],
-  roofer: [71, 85, 105],
-};
-
-const tradeNames: Record<string, string> = {
-  plumber: "PlumbQuote",
-  electrician: "SparkQuote",
-  plasterer: "PlasterQuote",
-  builder: "BuildQuote",
-  painter: "PaintQuote",
-  roofer: "RoofQuote",
-};
 
 // Event logging helpers
 async function logQuoteEvent(
@@ -252,29 +233,34 @@ Deno.serve(async (req) => {
       console.error("Items fetch error:", itemsError);
     }
 
-    // Fetch logo if available
-    let logoBase64: string | null = null;
-    if (company.logo_url) {
-      try {
-        const logoResponse = await fetch(company.logo_url);
-        if (logoResponse.ok) {
-          const logoBlob = await logoResponse.arrayBuffer();
-          const base64 = btoa(
-            new Uint8Array(logoBlob).reduce((data, byte) => data + String.fromCharCode(byte), "")
-          );
-          const contentType = logoResponse.headers.get("content-type") || "image/png";
-          logoBase64 = `data:${contentType};base64,${base64}`;
-        }
-      } catch (logoErr) {
-        console.error("Failed to fetch logo:", logoErr);
-      }
+    const logo = await fetchLogo(company.logo_url);
+
+    // The customer's link is made before the PDF, so the PDF's
+    // "Accept this quote" button can point at it.
+    const { data: tokenData, error: tokenError } = await serviceClient
+      .from("quote_tokens")
+      .insert({ quote_id: quoteId })
+      .select("token")
+      .single();
+
+    if (tokenError) {
+      console.error("Token generation error:", tokenError);
+      return new Response(JSON.stringify({ 
+        error: "Failed to generate secure quote link",
+        code: "TOKEN_FAILED"
+      }), { 
+        status: 500, 
+        headers: { ...corsHeaders, "Content-Type": "application/json" } 
+      });
     }
+
+    const customerViewUrl = `${emailConfig.frontendUrl}/q/${tokenData.token}`;
 
     // Generate PDF
     console.log("Generating PDF...");
     let pdfBase64: string;
     try {
-      const pdfDoc = generateQuotePDF(quote, company, items || [], logoBase64);
+      const pdfDoc = buildQuotePdf(quote, company, items || [], logo, customerViewUrl);
       pdfBase64 = pdfDoc.output("datauristring").split(",")[1];
       console.log("PDF generated successfully");
       
@@ -311,26 +297,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Generate public token for this quote
-    const { data: tokenData, error: tokenError } = await serviceClient
-      .from("quote_tokens")
-      .insert({ quote_id: quoteId })
-      .select("token")
-      .single();
-
-    if (tokenError) {
-      console.error("Token generation error:", tokenError);
-      return new Response(JSON.stringify({ 
-        error: "Failed to generate secure quote link",
-        code: "TOKEN_FAILED"
-      }), { 
-        status: 500, 
-        headers: { ...corsHeaders, "Content-Type": "application/json" } 
-      });
-    }
-
-    // Build customer view URL with token
-    const customerViewUrl = `${emailConfig.frontendUrl}/q/${tokenData.token}`;
     const emailSubject = `Quote ${quote.reference} from ${company.business_name}`;
 
     // Send email
@@ -538,215 +504,4 @@ function generateEmailHTML(
     </body>
     </html>
   `;
-}
-
-function generateQuotePDF(quote: Quote, company: Company, items: QuoteItem[], logoBase64: string | null): jsPDF {
-  const doc = new jsPDF();
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 20;
-  let y = margin;
-
-  const brandColor = tradeColors[company.trade] || [100, 116, 139];
-  const brandName = tradeNames[company.trade] || "QuoteProper";
-
-  // Header
-  doc.setFillColor(...brandColor);
-  doc.rect(0, 0, pageWidth, 40, "F");
-
-  let textStartX = margin;
-  if (logoBase64) {
-    try {
-      doc.setFillColor(255, 255, 255);
-      doc.circle(margin + 12, 20, 14, "F");
-      doc.addImage(logoBase64, "PNG", margin + 2, 8, 20, 24, undefined, "FAST");
-      textStartX = margin + 28;
-    } catch (e) {
-      console.error("Failed to add logo to PDF:", e);
-    }
-  }
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(22);
-  doc.setFont("helvetica", "bold");
-  doc.text(company.business_name, textStartX, 18);
-
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  let contactLine = "";
-  if (company.phone) contactLine += company.phone;
-  if (company.email) contactLine += (contactLine ? "  •  " : "") + company.email;
-  if (contactLine) {
-    doc.text(contactLine, textStartX, 28);
-  }
-
-  // Brand name on left
-  doc.setFontSize(8);
-  doc.text(brandName, textStartX, 36);
-
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.text("QUOTE", pageWidth - margin, 14, { align: "right" });
-  doc.setFontSize(14);
-  doc.text(quote.reference, pageWidth - margin, 24, { align: "right" });
-
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  const createdDate = new Date(quote.created_at).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  doc.text(createdDate, pageWidth - margin, 34, { align: "right" });
-
-  y = 55;
-  doc.setTextColor(30, 41, 59);
-
-  // Customer details
-  doc.setFontSize(10);
-  doc.setTextColor(100, 116, 139);
-  doc.setFont("helvetica", "bold");
-  doc.text("QUOTE FOR", margin, y);
-  y += 7;
-
-  doc.setFontSize(14);
-  doc.setTextColor(30, 41, 59);
-  doc.text(quote.customer_name, margin, y);
-  y += 6;
-
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  if (quote.job_address) {
-    const addressLines = doc.splitTextToSize(quote.job_address, pageWidth - margin * 2);
-    doc.text(addressLines, margin, y);
-    y += addressLines.length * 5;
-  }
-
-  y += 10;
-
-  // Items table
-  const colWidths = { desc: 90, qty: 25, unit: 35, total: 35 };
-
-  doc.setFillColor(241, 245, 249);
-  doc.rect(margin, y, pageWidth - margin * 2, 10, "F");
-
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(71, 85, 105);
-  
-  const tableX = margin + 4;
-  doc.text("Description", tableX, y + 7);
-  doc.text("Qty", tableX + colWidths.desc, y + 7, { align: "center" });
-  doc.text("Unit Price", tableX + colWidths.desc + colWidths.qty + 10, y + 7, { align: "right" });
-  doc.text("Amount", pageWidth - margin - 4, y + 7, { align: "right" });
-
-  y += 15;
-
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(30, 41, 59);
-  doc.setFontSize(10);
-
-  for (const item of items) {
-    if (y > pageHeight - 80) {
-      doc.addPage();
-      y = margin;
-    }
-
-    const descLines = doc.splitTextToSize(item.description, colWidths.desc - 5);
-    doc.text(descLines, tableX, y);
-    
-    doc.text(String(item.quantity), tableX + colWidths.desc, y, { align: "center" });
-    doc.text(formatCurrency(item.unit_price), tableX + colWidths.desc + colWidths.qty + 10, y, { align: "right" });
-    doc.text(formatCurrency(item.line_total), pageWidth - margin - 4, y, { align: "right" });
-    
-    y += Math.max(descLines.length * 5, 6) + 4;
-
-    doc.setDrawColor(226, 232, 240);
-    doc.line(margin, y - 2, pageWidth - margin, y - 2);
-  }
-
-  y += 5;
-
-  // Totals
-  const totalsX = pageWidth - margin - 80;
-  
-  doc.setFontSize(10);
-  doc.setTextColor(71, 85, 105);
-  doc.text("Subtotal", totalsX, y);
-  doc.setTextColor(30, 41, 59);
-  doc.text(formatCurrency(quote.subtotal), pageWidth - margin - 4, y, { align: "right" });
-  y += 7;
-
-  if (quote.vat_amount > 0) {
-    const vatRate = company.vat_rate || 20;
-    doc.setTextColor(71, 85, 105);
-    doc.text(`VAT (${vatRate}%)`, totalsX, y);
-    doc.setTextColor(30, 41, 59);
-    doc.text(formatCurrency(quote.vat_amount), pageWidth - margin - 4, y, { align: "right" });
-    y += 7;
-  }
-
-  y += 3;
-  doc.setFillColor(...brandColor);
-  doc.rect(totalsX - 5, y - 5, pageWidth - margin - totalsX + 9, 14, "F");
-  
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.setTextColor(255, 255, 255);
-  doc.text("TOTAL", totalsX, y + 4);
-  doc.text(formatCurrency(quote.total), pageWidth - margin - 4, y + 4, { align: "right" });
-
-  y += 25;
-
-  // Notes
-  if (quote.notes) {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.setTextColor(71, 85, 105);
-    doc.text("Notes & Terms", margin, y);
-    y += 6;
-
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(100, 116, 139);
-    doc.setFontSize(9);
-    const notesLines = doc.splitTextToSize(quote.notes, pageWidth - margin * 2);
-    doc.text(notesLines, margin, y);
-    y += notesLines.length * 4 + 10;
-  }
-
-  // Accept button visual
-  if (y < pageHeight - 50) {
-    y = Math.max(y + 15, pageHeight - 60);
-    
-    const buttonWidth = 140;
-    const buttonX = (pageWidth - buttonWidth) / 2;
-    
-    doc.setFillColor(34, 197, 94);
-    doc.roundedRect(buttonX, y, buttonWidth, 14, 3, 3, "F");
-    
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(255, 255, 255);
-    doc.text("✓ Accept This Quote", pageWidth / 2, y + 9.5, { align: "center" });
-    
-    y += 20;
-    doc.setFontSize(8);
-    doc.setTextColor(148, 163, 184);
-    doc.text("View online to accept or decline", pageWidth / 2, y, { align: "center" });
-  }
-
-  // Footer
-  const footerY = pageHeight - 12;
-  doc.setFontSize(8);
-  doc.setTextColor(148, 163, 184);
-  doc.text("Sent with QuoteProper", pageWidth / 2, footerY, { align: "center" });
-
-  return doc;
-}
-
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency: "GBP",
-  }).format(amount);
 }
