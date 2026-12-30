@@ -10,4 +10,5 @@
 - Quote PDFs are built only by `supabase/functions/_shared/quote-pdf.ts`. Why: emailed and downloaded PDFs must not drift apart.
 - Every new database function revokes EXECUTE from `PUBLIC` and `anon` in its migration and grants it only to the roles that call it; policies that call a function are `TO authenticated`. Why: signed-out visitors may run no function.
 - `subscriptions` and `usage_records` are written only by the service role and security-definer functions. Why: users must not be able to change their own plan or usage.
+- Every Stripe client comes from `getStripe()` in `supabase/functions/_shared/stripe.ts`, which reads `QUOTEPROPER_STRIPE_KEY` only (never `STRIPE_SECRET_KEY`, never the Stripe connector). Why: one sandbox-only check covers every function, and the Lovable-managed key belongs to another account.
 - Browser calls to edge functions use `fetch` with `Authorization`, `apikey` and `Content-Type` only (see `src/lib/quoteDelivery.ts`). Why: the functions' CORS allow-list rejects the extra headers `supabase.functions.invoke` adds.
