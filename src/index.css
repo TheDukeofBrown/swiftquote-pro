@@ -529,6 +529,26 @@
   .public-page .trade:hover { border-color: hsl(var(--brand-ink)); }
   .public-page .trade .display { font-size: 27px; }
   .public-page .trade .go { display: inline-block; margin-top: 18px; font-weight: 700; border-bottom: 3px solid hsl(var(--brand-yellow)); }
+  .public-page .price {
+    background: hsl(var(--brand-panel));
+    border: 1px solid hsl(var(--brand-line));
+    border-radius: 14px;
+    padding: 32px;
+  }
+  .public-page .price .amount { font-size: clamp(64px, 9vw, 104px); line-height: 0.9; color: hsl(var(--brand-yellow)); }
+  .public-page .price .amount small {
+    font-family: "Hanken Grotesk", system-ui, sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: hsl(var(--brand-paper));
+    margin-left: 10px;
+  }
+  .public-page .price .or { font-size: 20px; font-weight: 700; margin-top: 14px; }
+  .public-page .price .terms { color: hsl(var(--brand-grey-light)); font-size: 16px; margin-top: 16px; }
+  .public-page .price .vat { color: hsl(var(--brand-grey-light)); font-size: 15px; margin-top: 4px; }
+  .public-page .price .btn { margin-top: 26px; }
   .public-page .trade-links { margin-top: 22px; font-size: 15px; color: hsl(var(--brand-grey-dark)); }
   .public-page .trade-links a { text-decoration: underline; text-underline-offset: 3px; color: hsl(var(--brand-ink)); }
   .public-page .close { text-align: left; position: relative; overflow: hidden; }

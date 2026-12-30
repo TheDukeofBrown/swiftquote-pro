@@ -9,8 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { UsageDisplay } from "@/components/UsageDisplay";
-import { ReadOnlyGuard } from "@/components/FeatureGate";
 import { QuickQuoteModal } from "@/components/QuickQuoteModal";
 import { PriceLibrarySetupModal } from "@/components/PriceLibrarySetupModal";
 import { DevTestHarness } from "@/components/DevTestHarness";
@@ -50,7 +48,7 @@ export default function Dashboard() {
   const { company } = useCompany();
   const { brand } = useBrand();
   const { toast } = useToast();
-  const { canCreateQuote, isTrialing, trialDaysRemaining, isReadOnly } = useSubscription();
+  const { isReadOnly } = useSubscription();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [priceItemCount, setPriceItemCount] = useState(0);
@@ -201,21 +199,6 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-muted/30">
       <main className="container py-6 space-y-6">
-        {/* Trial Banner */}
-        {isTrialing && trialDaysRemaining > 0 && trialDaysRemaining <= 7 && (
-          <div className="bg-warning/10 border border-warning/20 rounded-lg px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-warning">
-              <AlertTriangle className="w-4 h-4" />
-              <span className="text-sm font-medium">
-                Your trial ends in {trialDaysRemaining} day{trialDaysRemaining !== 1 ? "s" : ""}
-              </span>
-            </div>
-            <Link to="/billing">
-              <Button size="sm" variant="outline">Upgrade Now</Button>
-            </Link>
-          </div>
-        )}
-
         {/* Price Library Prompt - show if empty and not dismissed */}
         {priceItemCount === 0 && !loading && !librarySetupDismissed && (
           <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-center justify-between">
@@ -254,17 +237,24 @@ export default function Dashboard() {
             <Button 
               variant="outline" 
               onClick={() => setQuickQuoteOpen(true)}
-              disabled={isReadOnly || !canCreateQuote()}
+              disabled={isReadOnly}
             >
               <Zap className="w-4 h-4 mr-1" />
               Quick Quote
             </Button>
-            <Link to="/quotes/new">
-              <Button size="lg" className="gap-2" disabled={isReadOnly || !canCreateQuote()}>
+            {isReadOnly ? (
+              <Button size="lg" className="gap-2" disabled>
                 <Plus className="w-4 h-4" />
                 Create New Quote
               </Button>
-            </Link>
+            ) : (
+              <Button asChild size="lg" className="gap-2">
+                <Link to="/quotes/new">
+                  <Plus className="w-4 h-4" />
+                  Create New Quote
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
 

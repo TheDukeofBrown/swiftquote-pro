@@ -1,99 +1,75 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+// Starts Stripe Checkout for the one QuoteProper plan.
+// The browser may only say "monthly" or "yearly". Everything else is decided here.
+import { z } from "https://esm.sh/zod@3.23.8";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { getEmailConfig, MissingConfigError } from "../_shared/email.ts";
+import { createPortalUrl, getStripe, PRICE_LOOKUP_KEYS, StripeConfigError } from "../_shared/stripe.ts";
+import { ensureCustomer, getOwnCompany, HttpError } from "../_shared/billing.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const BodySchema = z.object({ interval: z.enum(["monthly", "yearly"]) }).strict();
 
-const logStep = (step: string, details?: Record<string, unknown>) => {
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
-  console.log(`[CREATE-CHECKOUT] ${step}${detailsStr}`);
-};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+const HOURS_48 = 48 * 60 * 60 * 1000;
+const LIVE_STATUSES = ["trialing", "active", "past_due", "unpaid", "incomplete", "paused"];
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    logStep("Function started");
+    const ctx = await getOwnCompany(req);
 
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
+    const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: "Choose monthly or yearly." }, 400);
 
-    const supabaseClient = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? ""
-    );
+    const stripe = getStripe();
+    const { frontendUrl } = getEmailConfig(["FRONTEND_URL"]);
+    const customerId = (await ensureCustomer(stripe, ctx, true))!;
 
-    // Authenticate user
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("No authorization header provided");
-
-    const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
-    if (userError) throw new Error(`Authentication error: ${userError.message}`);
-    
-    const user = userData.user;
-    if (!user?.email) throw new Error("User not authenticated or email not available");
-    logStep("User authenticated", { userId: user.id, email: user.email });
-
-    // Parse request body
-    const { priceId, companyId } = await req.json();
-    if (!priceId) throw new Error("priceId is required");
-    if (!companyId) throw new Error("companyId is required");
-    logStep("Request parsed", { priceId, companyId });
-
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-
-    // Check for existing Stripe customer
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    let customerId: string | undefined;
-    
-    if (customers.data.length > 0) {
-      customerId = customers.data[0].id;
-      logStep("Existing customer found", { customerId });
-    } else {
-      logStep("No existing customer, will create during checkout");
+    // One subscription per company: send them to the portal instead.
+    const existing = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+    if (existing.data.some((s) => LIVE_STATUSES.includes(s.status))) {
+      const url = await createPortalUrl(stripe, customerId, `${frontendUrl}/billing`);
+      return json({ url, portal: true });
     }
 
-    // Create checkout session with 7-day trial
-    const origin = req.headers.get("origin") || "https://localhost:3000";
+    const prices = await stripe.prices.list({
+      lookup_keys: [PRICE_LOOKUP_KEYS[parsed.data.interval]],
+      active: true,
+      limit: 1,
+    });
+    const price = prices.data[0];
+    if (!price) {
+      console.error("[CREATE-CHECKOUT] No active price for", PRICE_LOOKUP_KEYS[parsed.data.interval]);
+      return json({ error: "The plan isn't set up in Stripe yet." }, 500);
+    }
+
+    // No second trial. With more than 48 hours of trial left, billing starts
+    // when the trial ends; otherwise the first payment is taken now.
+    const trialEnd = ctx.subscription.trial_ends_at ? new Date(ctx.subscription.trial_ends_at).getTime() : 0;
+    const deferUntil = trialEnd - Date.now() > HOURS_48 ? Math.floor(trialEnd / 1000) : undefined;
+
+    const metadata = { company_id: ctx.company.id };
     const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      customer_email: customerId ? undefined : user.email,
-      line_items: [{ price: priceId, quantity: 1 }],
       mode: "subscription",
-      subscription_data: {
-        trial_period_days: 7,
-        metadata: {
-          company_id: companyId,
-          user_id: user.id,
-        },
-      },
-      metadata: {
-        company_id: companyId,
-        user_id: user.id,
-      },
-      success_url: `${origin}/billing?success=true`,
-      cancel_url: `${origin}/billing?canceled=true`,
-      allow_promotion_codes: true,
+      customer: customerId,
+      line_items: [{ price: price.id, quantity: 1 }],
+      subscription_data: { metadata, ...(deferUntil ? { trial_end: deferUntil } : {}) },
+      metadata,
+      success_url: `${frontendUrl}/billing?success=true`,
+      cancel_url: `${frontendUrl}/billing?canceled=true`,
     });
 
-    logStep("Checkout session created", { sessionId: session.id, url: session.url });
-
-    return new Response(JSON.stringify({ url: session.url }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    logStep("ERROR", { message: errorMessage });
-    return new Response(JSON.stringify({ error: errorMessage }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
-    });
+    return json({ url: session.url, portal: false });
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    if (e instanceof StripeConfigError || e instanceof MissingConfigError) {
+      console.error("[CREATE-CHECKOUT]", e.message);
+      return json({ error: "Billing isn't set up yet." }, 500);
+    }
+    console.error("[CREATE-CHECKOUT] ERROR", (e as Error).message);
+    return json({ error: "Couldn't start checkout. Try again." }, 500);
   }
 });

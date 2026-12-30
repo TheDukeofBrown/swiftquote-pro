@@ -1,75 +1,34 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+// Opens the Stripe billing portal for the signed-in user's company,
+// using the Stripe customer we saved. Never looked up by email.
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { getEmailConfig, MissingConfigError } from "../_shared/email.ts";
+import { createPortalUrl, getStripe, StripeConfigError } from "../_shared/stripe.ts";
+import { ensureCustomer, getOwnCompany, HttpError } from "../_shared/billing.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const logStep = (step: string, details?: Record<string, unknown>) => {
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
-  console.log(`[CUSTOMER-PORTAL] ${step}${detailsStr}`);
-};
-
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    logStep("Function started");
+    const ctx = await getOwnCompany(req);
+    const stripe = getStripe();
+    const { frontendUrl } = getEmailConfig(["FRONTEND_URL"]);
 
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
+    const customerId = await ensureCustomer(stripe, ctx, false);
+    if (!customerId) return json({ error: "You haven't subscribed yet." }, 400);
 
-    const supabaseClient = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { persistSession: false } }
-    );
-
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("No authorization header provided");
-
-    const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
-    if (userError) throw new Error(`Authentication error: ${userError.message}`);
-    
-    const user = userData.user;
-    if (!user?.email) throw new Error("User not authenticated or email not available");
-    logStep("User authenticated", { userId: user.id, email: user.email });
-
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-
-    // Find Stripe customer
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    if (customers.data.length === 0) {
-      throw new Error("No Stripe customer found. Please subscribe first.");
+    const url = await createPortalUrl(stripe, customerId, `${frontendUrl}/billing`);
+    return json({ url });
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    if (e instanceof StripeConfigError || e instanceof MissingConfigError) {
+      console.error("[CUSTOMER-PORTAL]", e.message);
+      return json({ error: "Billing isn't set up yet." }, 500);
     }
-    
-    const customerId = customers.data[0].id;
-    logStep("Found Stripe customer", { customerId });
-
-    // Create portal session
-    const origin = req.headers.get("origin") || "https://localhost:3000";
-    const portalSession = await stripe.billingPortal.sessions.create({
-      customer: customerId,
-      return_url: `${origin}/billing`,
-    });
-
-    logStep("Portal session created", { sessionId: portalSession.id });
-
-    return new Response(JSON.stringify({ url: portalSession.url }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    logStep("ERROR", { message: errorMessage });
-    return new Response(JSON.stringify({ error: errorMessage }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
-    });
+    console.error("[CUSTOMER-PORTAL] ERROR", (e as Error).message);
+    return json({ error: "Couldn't open billing. Try again." }, 500);
   }
 });

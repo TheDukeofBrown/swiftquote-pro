@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
+import AccessBanner from "@/components/AccessBanner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useBrand } from "@/contexts/BrandContext";
@@ -167,6 +168,7 @@ export default function AppLayout() {
       </header>
 
       <div className="pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <AccessBanner />
         <Outlet />
       </div>
 

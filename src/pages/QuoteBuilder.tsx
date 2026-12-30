@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useCompany } from "@/contexts/CompanyContext";
+import { useSubscription } from "@/contexts/SubscriptionContext";
+import { ReadOnlyNotice } from "@/components/AccessBanner";
 import { useBrand } from "@/contexts/BrandContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -46,6 +48,7 @@ export default function QuoteBuilder() {
   const navigate = useNavigate();
   const { id } = useParams();
   const { company } = useCompany();
+  const { isReadOnly } = useSubscription();
   const { brand } = useBrand();
   const { toast } = useToast();
   
@@ -450,6 +453,8 @@ export default function QuoteBuilder() {
       currency: "GBP",
     }).format(amount);
   };
+
+  if (isReadOnly) return <ReadOnlyNotice />;
 
   if (loading) {
     return (

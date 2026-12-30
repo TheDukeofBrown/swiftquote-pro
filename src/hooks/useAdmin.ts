@@ -312,5 +312,15 @@ export function useAdminActions() {
     return data;
   };
 
-  return { lockCompany, unlockCompany, setCompanyNote, getCompanyDetail, resendQuote };
+  /** until: null means no end date. Written to the audit log by the database. */
+  const setFreeAccess = async (companyId: string, enabled: boolean, until: string | null) => {
+    const { error } = await supabase.rpc("admin_set_free_access", {
+      p_company_id: companyId,
+      p_enabled: enabled,
+      p_until: until,
+    });
+    if (error) throw error;
+  };
+
+  return { lockCompany, unlockCompany, setCompanyNote, getCompanyDetail, resendQuote, setFreeAccess };
 }

@@ -24,7 +24,7 @@ export default function TradeLanding({ trade, audience, headline, intro, points 
 
   const handleSetUp = () => {
     selectBrand(trade);
-    navigate("/auth");
+    navigate("/auth?tab=signup");
   };
 
   const setUpButton = (

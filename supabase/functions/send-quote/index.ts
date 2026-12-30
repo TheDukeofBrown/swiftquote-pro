@@ -211,6 +211,27 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Read-only accounts (trial over, not subscribed) can't send.
+    const { data: access, error: accessError } = await serviceClient.rpc("company_access", {
+      _company_id: company.id,
+    });
+    if (accessError) {
+      console.error("Access check failed:", accessError);
+      return new Response(JSON.stringify({ error: "Couldn't check your plan. Try again." }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (access?.full_access !== true) {
+      return new Response(JSON.stringify({
+        error: "Your account is read-only. Subscribe to send quotes.",
+        code: "READ_ONLY",
+      }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Validate quote can be sent
     if (!quote.customer_email && !testMode) {
       return new Response(JSON.stringify({ 

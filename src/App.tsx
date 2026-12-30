@@ -12,6 +12,7 @@ import AppLayout from "@/components/AppLayout";
 import AdminProtectedRoute from "@/components/AdminProtectedRoute";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import ResetPassword from "./pages/ResetPassword";
 import Onboarding from "./pages/Onboarding";
 import Dashboard from "./pages/Dashboard";
 import QuoteBuilder from "./pages/QuoteBuilder";
@@ -57,6 +58,7 @@ const App = () => (
                   <Route path="/plumbers" element={<PlumbersLanding />} />
                   <Route path="/electricians" element={<ElectriciansLanding />} />
                   <Route path="/auth" element={<Auth />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
                   <Route
                     path="/onboarding"
                     element={

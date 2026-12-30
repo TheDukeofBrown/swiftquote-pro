@@ -29,6 +29,13 @@
       "when": 1798633395504,
       "tag": "0003_quote_counters_and_lock_billing_and_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798635997820,
+      "tag": "0004_one_plan_access_rules_and_stripe_events",
+      "breakpoints": true
     }
   ]
 }

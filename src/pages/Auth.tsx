@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
-import { useBrand } from "@/contexts/BrandContext";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
+import { CONFIRM_REDIRECT_URL, useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import { platformBrand } from "@/config/brands";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,74 +10,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import BrandLogo from "@/components/BrandLogo";
-import { Loader2 } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
 import { z } from "zod";
 
-const authSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
+export const MIN_PASSWORD_LENGTH = 8;
+const emailSchema = z.string().trim().email("Enter a valid email address");
+/** New passwords only. Exported for the test. */
+export const newPasswordSchema = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters for your password`);
 
-export default function Auth() {
-  const navigate = useNavigate();
-  const { signIn, signUp } = useAuth();
-  const { brand } = useBrand();
-  const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+type View = "tabs" | "check-email" | "forgot" | "reset-sent";
 
-  const handleAuth = async (type: "signin" | "signup") => {
-    try {
-      const validation = authSchema.safeParse({ email, password });
-      if (!validation.success) {
-        toast({
-          title: "Validation Error",
-          description: validation.error.errors[0].message,
-          variant: "destructive",
-        });
-        return;
-      }
-
-      setLoading(true);
-      const { error } = type === "signin" 
-        ? await signIn(email, password)
-        : await signUp(email, password);
-
-      if (error) {
-        let message = error.message;
-        if (error.message.includes("User already registered")) {
-          message = "This email is already registered. Please sign in instead.";
-        }
-        toast({
-          title: "Error",
-          description: message,
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (type === "signup") {
-        toast({
-          title: "Account created!",
-          description: `Welcome to ${brand.name}. Let's set up your business.`,
-        });
-      }
-
-      // Send users into the app flow.
-      // If they don't have a company yet, /dashboard will route them to /onboarding.
-      navigate("/dashboard", { replace: true });
-    } catch (err) {
-      toast({
-        title: "Error",
-        description: "Something went wrong. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
+function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="dark min-h-screen flex flex-col bg-background text-foreground">
       <header>
@@ -89,101 +34,304 @@ export default function Auth() {
         <div className="hazard-stripe thin" aria-hidden="true" />
       </header>
       <div className="flex flex-1 items-center justify-center p-4">
-      <div className="w-full max-w-md animate-fade-in">
-        <p className="mb-6 text-center text-muted-foreground">{platformBrand.tagline}</p>
-
-        <Card>
-          <CardHeader className="space-y-1">
-            <CardTitle className="headline text-3xl text-center">Welcome to {platformBrand.name}</CardTitle>
-            <CardDescription className="text-center">
-              Sign in, or create your {platformBrand.name} account
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="signin" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-6">
-                <TabsTrigger value="signin">Sign In</TabsTrigger>
-                <TabsTrigger value="signup">Sign Up</TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="signin">
-                <form onSubmit={(e) => { e.preventDefault(); handleAuth("signin"); }} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="signin-email">Email</Label>
-                    <Input
-                      id="signin-email"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="signin-password">Password</Label>
-                    <Input
-                      id="signin-password"
-                      type="password"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <Button type="submit" className="w-full" disabled={loading}>
-                    {loading ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Signing in...
-                      </>
-                    ) : (
-                      "Sign In"
-                    )}
-                  </Button>
-                </form>
-              </TabsContent>
-              
-              <TabsContent value="signup">
-                <form onSubmit={(e) => { e.preventDefault(); handleAuth("signup"); }} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-email">Email</Label>
-                    <Input
-                      id="signup-email"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-password">Password</Label>
-                    <Input
-                      id="signup-password"
-                      type="password"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <Button type="submit" className="w-full" disabled={loading}>
-                    {loading ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Creating account...
-                      </>
-                    ) : (
-                      "Create Account"
-                    )}
-                  </Button>
-                </form>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+        <div className="w-full max-w-md animate-fade-in">{children}</div>
       </div>
     </div>
+  );
+}
+
+export { Shell as AuthShell };
+
+export default function Auth() {
+  const navigate = useNavigate();
+  const { signIn, signUp } = useAuth();
+  const { toast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "signup" ? "signup" : "signin";
+  const [view, setView] = useState<View>("tabs");
+  const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const fail = (description: string) => toast({ title: "That didn't work", description, variant: "destructive" });
+
+  const setTab = (value: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === "signup") next.set("tab", "signup");
+        else next.delete("tab");
+        return next;
+      },
+      { replace: true }
+    );
+
+  const handleSignIn = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsedEmail = emailSchema.safeParse(email);
+    if (!parsedEmail.success) return fail(parsedEmail.error.errors[0].message);
+    if (!password) return fail("Enter your password");
+    setLoading(true);
+    try {
+      const { error } = await signIn(parsedEmail.data, password);
+      if (error) {
+        if (/not confirmed/i.test(error.message)) {
+          setView("check-email");
+          return;
+        }
+        return fail(/invalid login/i.test(error.message) ? "That email or password isn't right." : error.message);
+      }
+      // No company yet: /dashboard sends them on to onboarding.
+      navigate("/dashboard", { replace: true });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignUp = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsedEmail = emailSchema.safeParse(email);
+    if (!parsedEmail.success) return fail(parsedEmail.error.errors[0].message);
+    const parsedPassword = newPasswordSchema.safeParse(password);
+    if (!parsedPassword.success) return fail(parsedPassword.error.errors[0].message);
+    setLoading(true);
+    try {
+      const { error, needsConfirmation } = await signUp(parsedEmail.data, password);
+      if (error) {
+        return fail(
+          /already registered/i.test(error.message)
+            ? "This email already has an account. Sign in instead."
+            : error.message
+        );
+      }
+      if (needsConfirmation) {
+        setPassword("");
+        setView("check-email");
+      } else {
+        navigate("/onboarding", { replace: true });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resend = async () => {
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: { emailRedirectTo: CONFIRM_REDIRECT_URL },
+      });
+      if (error) return fail(error.message);
+      toast({ title: "Sent again", description: `Look for an email to ${email.trim()}.` });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sendReset = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsedEmail = emailSchema.safeParse(email);
+    if (!parsedEmail.success) return fail(parsedEmail.error.errors[0].message);
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(parsedEmail.data, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) return fail(error.message);
+      setView("reset-sent");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const backToSignIn = (
+    <Button
+      variant="ghost"
+      className="w-full"
+      onClick={() => {
+        setView("tabs");
+        setTab("signin");
+      }}
+    >
+      Back to sign in
+    </Button>
+  );
+
+  if (view === "check-email") {
+    return (
+      <Shell>
+        <Card>
+          <CardHeader className="space-y-3 text-center">
+            <MailCheck className="mx-auto h-10 w-10 text-primary" aria-hidden="true" />
+            <CardTitle className="text-2xl">Check your email to confirm your account</CardTitle>
+            <CardDescription>
+              We've sent a link to <strong className="text-foreground">{email.trim()}</strong>. Open it to finish setting
+              up.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Button className="w-full" onClick={resend} disabled={loading}>
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Send it again
+            </Button>
+            {backToSignIn}
+          </CardContent>
+        </Card>
+      </Shell>
+    );
+  }
+
+  if (view === "forgot" || view === "reset-sent") {
+    return (
+      <Shell>
+        <Card>
+          <CardHeader className="space-y-1">
+            <CardTitle className="text-2xl">Forgotten password?</CardTitle>
+            <CardDescription>
+              {view === "reset-sent"
+                ? `If ${email.trim()} has an account, we've sent it a link to set a new password.`
+                : "Enter your email and we'll send you a link to set a new one."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {view === "forgot" && (
+              <form onSubmit={sendReset} className="space-y-4 pb-2">
+                <div className="space-y-2">
+                  <Label htmlFor="reset-email">Email</Label>
+                  <Input
+                    id="reset-email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Send reset link
+                </Button>
+              </form>
+            )}
+            {backToSignIn}
+          </CardContent>
+        </Card>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell>
+      <p className="mb-6 text-center text-muted-foreground">{platformBrand.tagline}</p>
+
+      <Card>
+        <CardHeader className="space-y-1">
+          <CardTitle className="headline text-3xl text-center">Welcome to {platformBrand.name}</CardTitle>
+          <CardDescription className="text-center">
+            Sign in, or create your {platformBrand.name} account
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs value={tab} onValueChange={setTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsTrigger value="signin">Sign In</TabsTrigger>
+              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="signin">
+              <form onSubmit={handleSignIn} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="signin-email">Email</Label>
+                  <Input
+                    id="signin-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signin-password">Password</Label>
+                  <Input
+                    id="signin-password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Signing in...
+                    </>
+                  ) : (
+                    "Sign In"
+                  )}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setView("forgot")}
+                  className="block w-full text-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  Forgotten password?
+                </button>
+              </form>
+            </TabsContent>
+
+            <TabsContent value="signup">
+              <form onSubmit={handleSignUp} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="signup-email">Email</Label>
+                  <Input
+                    id="signup-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-password">Password</Label>
+                  <Input
+                    id="signup-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-describedby="signup-password-hint"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                  <p id="signup-password-hint" className="text-xs text-muted-foreground">
+                    At least {MIN_PASSWORD_LENGTH} characters.
+                  </p>
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Creating account...
+                    </>
+                  ) : (
+                    "Create Account"
+                  )}
+                </Button>
+                <p className="text-center text-xs text-muted-foreground">14 days free. No card needed.</p>
+              </form>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+    </Shell>
   );
 }

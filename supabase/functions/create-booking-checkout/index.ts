@@ -1,52 +1,50 @@
-// Public endpoint: create a Stripe Checkout Session for a booking / staged payment.
-// Direct charge on the connected account (Accounts v2). Stripe collects fees from the connected account.
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+// Public endpoint: starts Stripe Checkout for a booking or staged payment on a
+// sent quote. Direct charge on the tradesman's connected account.
+// The amount and the stage always come from the saved quote, never the browser.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { z } from "https://esm.sh/zod@3.23.8";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import Stripe from "https://esm.sh/stripe@18.5.0";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+// Anything else in the body (amount, stage, payment id) is ignored.
+const BodySchema = z.object({ token: z.string().uuid() });
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+const refuse = (message: string) => json({ error: message }, 400);
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
   try {
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY")!;
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
+    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
+    if (!stripeKey) return json({ error: "Online payment isn't available." }, 500);
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    });
 
-    const body = await req.json();
-    const { token, payment_id, stage_label, amount } = body as {
-      token: string;
-      payment_id?: string;
-      stage_label?: string;
-      amount?: number;
-    };
-    if (!token) throw new Error("token required");
+    const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return refuse("Invalid link");
+    const { token } = parsed.data;
 
-    // Resolve quote via token
     const { data: tok } = await admin
       .from("quote_tokens")
       .select("quote_id, expires_at, revoked_at")
       .eq("token", token)
       .maybeSingle();
-    if (!tok) throw new Error("Invalid token");
-    if (tok.revoked_at) throw new Error("Token revoked");
-    if (tok.expires_at && new Date(tok.expires_at) < new Date())
-      throw new Error("Token expired");
+    if (!tok || tok.revoked_at) return refuse("Invalid link");
+    if (tok.expires_at && new Date(tok.expires_at) < new Date()) return refuse("This link has expired");
 
     const { data: quote } = await admin
       .from("quotes")
-      .select(
-        "id, reference, company_id, customer_name, customer_email, total, payment_mode, booking_payment_amount, staged_payments"
-      )
+      .select("id, reference, status, company_id, customer_email, total, payment_mode, booking_payment_amount, staged_payments")
       .eq("id", tok.quote_id)
       .maybeSingle();
-    if (!quote) throw new Error("Quote not found");
+    if (!quote) return refuse("Quote not found");
+    if (quote.status === "draft") return refuse("This quote hasn't been sent yet");
+    if (quote.status === "declined") return refuse("This quote was declined");
 
     const { data: company } = await admin
       .from("companies")
@@ -54,64 +52,57 @@ serve(async (req) => {
       .eq("id", quote.company_id)
       .maybeSingle();
     if (!company?.stripe_account_id || company.stripe_connect_status !== "active") {
-      throw new Error("Trade has not completed Stripe Connect onboarding");
+      return refuse("Online payment isn't available for this quote");
     }
 
-    // Locate or create the quote_payments row
-    let payment: any = null;
-    if (payment_id) {
-      const { data } = await admin
-        .from("quote_payments")
-        .select("*")
-        .eq("id", payment_id)
-        .eq("quote_id", quote.id)
-        .maybeSingle();
-      payment = data;
+    const { data: payments, error: paymentsError } = await admin
+      .from("quote_payments")
+      .select("id, stage_label, amount, status")
+      .eq("quote_id", quote.id);
+    if (paymentsError) throw paymentsError;
+    const isPaid = (label: string) => (payments || []).some((p) => p.stage_label === label && p.status === "paid");
+
+    // What is due, from the saved quote only.
+    let label: string | null = null;
+    let amount = 0;
+    if (quote.payment_mode === "booking") {
+      label = "Booking payment";
+      amount = Number(quote.booking_payment_amount || 0);
+      if (isPaid(label)) return refuse("This payment has already been made");
+    } else if (quote.payment_mode === "staged") {
+      const stages = Array.isArray(quote.staged_payments)
+        ? (quote.staged_payments as Array<{ label?: unknown; amount?: unknown }>)
+        : [];
+      const next = stages.find((s) => typeof s.label === "string" && s.label && !isPaid(s.label as string));
+      if (!next) return refuse("Every stage has already been paid");
+      label = next.label as string;
+      amount = Number(next.amount || 0);
     } else {
-      // Default: booking payment
-      const label = stage_label || "Booking payment";
-      const amt =
-        amount ??
-        (quote.payment_mode === "booking"
-          ? Number(quote.booking_payment_amount || 0)
-          : 0);
-      if (!amt || amt <= 0) throw new Error("No payment amount available");
-
-      // Reuse existing pending row if there is one for this stage
-      const { data: existing } = await admin
-        .from("quote_payments")
-        .select("*")
-        .eq("quote_id", quote.id)
-        .eq("stage_label", label)
-        .eq("status", "pending")
-        .maybeSingle();
-
-      if (existing) {
-        payment = existing;
-      } else {
-        const { data, error } = await admin
-          .from("quote_payments")
-          .insert({
-            quote_id: quote.id,
-            company_id: quote.company_id,
-            stage_label: label,
-            amount: amt,
-            currency: "gbp",
-            status: "pending",
-          })
-          .select("*")
-          .single();
-        if (error) throw error;
-        payment = data;
-      }
+      return refuse("No online payment is due on this quote");
     }
-    if (!payment) throw new Error("Could not load payment");
-    if (payment.status === "paid") throw new Error("Already paid");
+    amount = Math.round(amount * 100) / 100;
+    if (!(amount > 0) || amount > Number(quote.total)) return refuse("No payment amount is set on this quote");
+
+    // One pending row per stage, always carrying the saved amount.
+    let payment = (payments || []).find((p) => p.stage_label === label && p.status === "pending") ?? null;
+    if (payment) {
+      if (Number(payment.amount) !== amount) {
+        const { error } = await admin.from("quote_payments").update({ amount, currency: "gbp" }).eq("id", payment.id);
+        if (error) throw error;
+      }
+    } else {
+      const { data, error } = await admin
+        .from("quote_payments")
+        .insert({ quote_id: quote.id, company_id: quote.company_id, stage_label: label, amount, currency: "gbp", status: "pending" })
+        .select("id, stage_label, amount, status")
+        .single();
+      if (error) throw error;
+      payment = data;
+    }
 
     const origin = req.headers.get("origin") || "";
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-
-    const currency = String(payment.currency || "gbp").toLowerCase();
+    const metadata = { quote_id: quote.id, quote_payment_id: payment!.id, company_id: company.id };
 
     const session = await stripe.checkout.sessions.create(
       {
@@ -122,10 +113,10 @@ serve(async (req) => {
           {
             quantity: 1,
             price_data: {
-              currency,
-              unit_amount: Math.round(Number(payment.amount) * 100),
+              currency: "gbp",
+              unit_amount: Math.round(amount * 100),
               product_data: {
-                name: `${payment.stage_label} — Quote ${quote.reference}`,
+                name: `${label} — Quote ${quote.reference}`,
                 description: `Payment to ${company.business_name}`,
               },
             },
@@ -133,35 +124,21 @@ serve(async (req) => {
         ],
         success_url: `${origin}/q/${token}?paid=1`,
         cancel_url: `${origin}/q/${token}`,
-        metadata: {
-          quote_id: quote.id,
-          quote_payment_id: payment.id,
-          company_id: company.id,
-        },
-        payment_intent_data: {
-          metadata: {
-            quote_id: quote.id,
-            quote_payment_id: payment.id,
-            company_id: company.id,
-          },
-        },
+        metadata,
+        payment_intent_data: { metadata },
       },
       { stripeAccount: company.stripe_account_id }
     );
 
-    await admin
+    const { error: saveError } = await admin
       .from("quote_payments")
       .update({ stripe_checkout_session_id: session.id })
-      .eq("id", payment.id);
+      .eq("id", payment!.id);
+    if (saveError) throw saveError;
 
-    return new Response(JSON.stringify({ url: session.url, payment_id: payment.id }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ url: session.url });
   } catch (e) {
     console.error("[BOOKING-CHECKOUT]", (e as Error).message);
-    return new Response(JSON.stringify({ error: (e as Error).message }), {
-      status: 400,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ error: "Couldn't start the payment. Try again." }, 500);
   }
 });

@@ -1,372 +1,185 @@
-import { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { useCompany } from "@/contexts/CompanyContext";
-import { useBrand } from "@/contexts/BrandContext";
-import { useSubscription } from "@/contexts/SubscriptionContext";
-import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Check, Loader2 } from "lucide-react";
+import { useSubscription, type CompanyAccess } from "@/contexts/SubscriptionContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { UsageDisplay } from "@/components/UsageDisplay";
-import { PLANS, getPlanInfo, STRIPE_PRICES } from "@/config/plans";
-import { 
-  ArrowLeft, 
-  Loader2, 
-  Check, 
-  Crown, 
-  Zap, 
-  Clock, 
-  ExternalLink,
-  CreditCard,
-  AlertTriangle,
-  CheckCircle
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { PLAN, TRIAL_LINE, VAT_LINE, type BillingChoice } from "@/config/plans";
+import { openBillingPortal, startCheckout } from "@/lib/billing";
+
+const longDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+const days = (n: number | null) => `${n ?? 0} day${n === 1 ? "" : "s"}`;
+
+/** What the customer is on now, in one headline and one line. Exported for the test. */
+export function describePlan(access: CompanyAccess): { headline: string; detail: string } {
+  const price =
+    access.billing_interval === "year"
+      ? `£${PLAN.priceYearly} a year`
+      : access.billing_interval === "month"
+        ? `£${PLAN.priceMonthly} a month`
+        : "";
+  switch (access.reason) {
+    case "free_access":
+      return {
+        headline: "Free access",
+        detail: access.free_access_until
+          ? `You have full access, free, until ${longDate(access.free_access_until)}.`
+          : "You have full access, free, with no end date.",
+      };
+    case "active":
+      return {
+        headline: `${PLAN.name}${price ? `, ${price}` : ""}`,
+        detail: access.cancel_at_period_end
+          ? `Cancelled. You have full access until ${longDate(access.current_period_end)}.`
+          : `Renews on ${longDate(access.current_period_end)}.`,
+      };
+    case "trial":
+      return access.has_subscription
+        ? {
+            headline: `${PLAN.name}${price ? `, ${price}` : ""}`,
+            detail: `Free trial: ${days(access.days_left)} left. Your first payment is on ${longDate(access.trial_ends_at)}.`,
+          }
+        : {
+            headline: "Free trial",
+            detail: `${days(access.days_left)} left. Your trial ends on ${longDate(access.trial_ends_at)}.`,
+          };
+    case "payment_failed":
+      return {
+        headline: "Payment failed",
+        detail: `Update your card by ${longDate(access.access_until)} to keep full access.`,
+      };
+    case "cancelled_paid_up":
+      return { headline: "Cancelled", detail: `You have full access until ${longDate(access.access_until)}.` };
+    case "payment_overdue":
+      return { headline: "Payment overdue", detail: "Your account is read-only until your card is updated." };
+    case "cancelled":
+    case "expired":
+      return { headline: "Plan ended", detail: "Your account is read-only. Subscribe to get full access back." };
+    default:
+      return { headline: "Free trial ended", detail: "Your account is read-only. Subscribe to get full access back." };
+  }
+}
 
 export default function Billing() {
-  const [searchParams] = useSearchParams();
-  const { company } = useCompany();
-  const { brand } = useBrand();
-  const { 
-    plan, 
-    tier,
-    isTrialing, 
-    trialDaysRemaining,
-    isActive,
-    isReadOnly,
-    hasStripeSubscription,
-    subscription,
-    refetch
-  } = useSubscription();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { access, loading, hasStripeSubscription, refetch } = useSubscription();
   const { toast } = useToast();
+  const [busy, setBusy] = useState<BillingChoice | "portal" | null>(null);
 
-  const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
-  const [portalLoading, setPortalLoading] = useState(false);
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
+  const success = searchParams.get("success") === "true";
+  const canceled = searchParams.get("canceled") === "true";
 
-  // Handle success/cancel query params
+  // Back from Stripe: the plan arrives a moment later, so look again a few times.
   useEffect(() => {
-    const success = searchParams.get("success");
-    const canceled = searchParams.get("canceled");
-    
-    if (success === "true") {
-      toast({
-        title: "Subscription activated!",
-        description: "Thank you for subscribing. Your plan is now active.",
-      });
-      refetch();
-    } else if (canceled === "true") {
-      toast({
-        title: "Checkout canceled",
-        description: "No changes were made to your subscription.",
-        variant: "destructive",
-      });
+    if (!success && !canceled) return;
+    if (canceled) {
+      toast({ title: "Checkout cancelled", description: "Nothing has changed." });
+    } else {
+      toast({ title: "Thanks. You're subscribed.", description: "Your plan will show here in a moment." });
     }
-  }, [searchParams, toast, refetch]);
+    const timers = success ? [0, 2000, 5000, 10000].map((ms) => window.setTimeout(() => refetch(), ms)) : [];
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("success");
+        next.delete("canceled");
+        return next;
+      },
+      { replace: true }
+    );
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [success, canceled]);
 
-  const handleCheckout = async (priceId: string, planId: string) => {
-    if (!company) return;
-    
-    setCheckoutLoading(planId);
+  const run = async (what: BillingChoice | "portal") => {
+    setBusy(what);
     try {
-      const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { priceId, companyId: company.id },
-      });
-
-      if (error) throw error;
-      if (data?.url) {
-        window.open(data.url, "_blank");
-      }
-    } catch (err: any) {
+      if (what === "portal") await openBillingPortal();
+      else await startCheckout(what);
+    } catch (err) {
       toast({
-        title: "Error",
-        description: err.message || "Failed to start checkout. Please try again.",
+        title: "That didn't work",
+        description: err instanceof Error ? err.message : "Try again.",
         variant: "destructive",
       });
-    } finally {
-      setCheckoutLoading(null);
+      setBusy(null);
     }
   };
 
-  const handleManageSubscription = async () => {
-    setPortalLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("customer-portal");
-
-      if (error) throw error;
-      if (data?.url) {
-        window.open(data.url, "_blank");
-      }
-    } catch (err: any) {
-      toast({
-        title: "Error",
-        description: err.message || "Failed to open billing portal. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setPortalLoading(false);
-    }
-  };
-
-  const currentPlanInfo = getPlanInfo(plan);
+  const current = access ? describePlan(access) : null;
+  const canSubscribe = !!access && !hasStripeSubscription && access.reason !== "free_access";
+  const needsCard = access?.reason === "payment_failed" || access?.reason === "payment_overdue";
+  // With more than 48 hours of trial left, nothing is taken until the trial ends.
+  const trialMsLeft = access?.trial_ends_at ? new Date(access.trial_ends_at).getTime() - Date.now() : 0;
+  const chargeNote =
+    trialMsLeft > 48 * 60 * 60 * 1000
+      ? `You won't be charged until your free trial ends on ${longDate(access?.trial_ends_at ?? null)}.`
+      : "Your first payment is taken today.";
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border sticky top-0 bg-background/95 backdrop-blur z-10">
-        <div className="container flex items-center h-14 gap-4">
-          <Link to="/settings" className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Back</span>
-          </Link>
-          <div className="h-6 w-px bg-border" />
-          <h1 className="font-semibold">Billing</h1>
-          <div className="flex-1" />
-        </div>
-      </header>
+    <div className="min-h-screen bg-muted/30">
+      <main className="container max-w-3xl space-y-6 py-6">
+        <h1 className="text-2xl font-bold">Billing</h1>
 
-      <main className="container py-8 max-w-5xl">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold mb-2">Billing & Subscription</h1>
-          <p className="text-muted-foreground">
-            Manage your subscription and billing details
-          </p>
-        </div>
-
-        {/* Status Alerts */}
-        {isTrialing && trialDaysRemaining > 0 && (
-          <div className="mb-6 p-4 rounded-lg border border-primary/20 bg-primary/5 flex items-start gap-3">
-            <Clock className="w-5 h-5 text-primary mt-0.5" />
-            <div>
-              <p className="font-medium">You're on a 7-day free trial</p>
-              <p className="text-sm text-muted-foreground">
-                {trialDaysRemaining} day{trialDaysRemaining !== 1 ? "s" : ""} remaining. 
-                Subscribe now to continue using {brand.name} after your trial ends.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {isTrialing && trialDaysRemaining === 0 && !hasStripeSubscription && (
-          <div className="mb-6 p-4 rounded-lg border border-destructive/20 bg-destructive/5 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-destructive mt-0.5" />
-            <div>
-              <p className="font-medium text-destructive">Trial expired</p>
-              <p className="text-sm text-muted-foreground">
-                Your free trial has ended. Subscribe to continue creating quotes.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {subscription?.status === "past_due" && (
-          <div className="mb-6 p-4 rounded-lg border border-warning/20 bg-warning/5 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-warning mt-0.5" />
-            <div>
-              <p className="font-medium text-warning">Payment failed</p>
-              <p className="text-sm text-muted-foreground">
-                Your last payment failed. Please update your payment method to avoid service interruption.
-              </p>
-              <Button variant="outline" size="sm" className="mt-2" onClick={handleManageSubscription}>
-                Update Payment Method
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {hasStripeSubscription && isActive && !isTrialing && (
-          <div className="mb-6 p-4 rounded-lg border border-success/20 bg-success/5 flex items-start gap-3">
-            <CheckCircle className="w-5 h-5 text-success mt-0.5" />
-            <div>
-              <p className="font-medium text-success">Subscription active</p>
-              <p className="text-sm text-muted-foreground">
-                You're on the {currentPlanInfo.name} plan. 
-                {subscription?.current_period_end && (
-                  <> Next billing date: {new Date(subscription.current_period_end).toLocaleDateString("en-GB")}</>
-                )}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Current Plan & Usage */}
-        <div className="grid md:grid-cols-2 gap-6 mb-8">
-          <UsageDisplay />
-          
-          {hasStripeSubscription && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Manage Subscription</CardTitle>
-                <CardDescription>
-                  Update payment method, download invoices, or cancel
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  onClick={handleManageSubscription} 
-                  disabled={portalLoading}
-                  className="w-full"
-                >
-                  {portalLoading ? (
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  ) : (
-                    <ExternalLink className="w-4 h-4 mr-2" />
-                  )}
-                  Open Billing Portal
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-
-        {/* Pricing Plans */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Choose Your Plan</CardTitle>
-                <CardDescription>
-                  Select the plan that best fits your needs
-                </CardDescription>
-              </div>
-              <div className="flex items-center gap-2 bg-muted rounded-lg p-1">
-                <Button
-                  variant={billingCycle === "monthly" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setBillingCycle("monthly")}
-                >
-                  Monthly
-                </Button>
-                <Button
-                  variant={billingCycle === "yearly" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setBillingCycle("yearly")}
-                >
-                  Yearly
-                  <Badge variant="secondary" className="ml-2 text-xs">Save 2 months</Badge>
-                </Button>
-              </div>
-            </div>
+            <CardDescription>Your plan</CardDescription>
+            {loading || !current ? (
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" />
+            ) : (
+              <>
+                <CardTitle>{current.headline}</CardTitle>
+                <p className="text-sm text-muted-foreground">{current.detail}</p>
+              </>
+            )}
           </CardHeader>
-          <CardContent>
-            <div className="grid md:grid-cols-3 gap-4">
-              {PLANS.map((planOption) => {
-                const isCurrentPlan = plan === planOption.id;
-                const Icon = planOption.tier === "team" ? Crown : planOption.tier === "pro" ? Zap : Clock;
-                const price = billingCycle === "yearly" 
-                  ? planOption.priceYearly 
-                  : planOption.priceMonthly;
-                const priceId = billingCycle === "yearly"
-                  ? planOption.stripePriceIdYearly
-                  : planOption.stripePriceIdMonthly;
-                const isLoading = checkoutLoading === planOption.id;
+          {(hasStripeSubscription || needsCard) && (
+            <CardContent>
+              <Button onClick={() => run("portal")} disabled={busy !== null}>
+                {busy === "portal" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {needsCard ? "Update card" : "Manage billing"}
+              </Button>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Change your card, see your invoices, switch between monthly and yearly, or cancel.
+              </p>
+            </CardContent>
+          )}
+        </Card>
 
-                return (
-                  <div
-                    key={planOption.id}
-                    className={cn(
-                      "rounded-xl border p-6 relative transition-all",
-                      isCurrentPlan && "border-primary bg-primary/5",
-                      planOption.recommended && !isCurrentPlan && "border-primary/50"
-                    )}
-                  >
-                    {planOption.recommended && !isCurrentPlan && (
-                      <Badge className="absolute -top-3 left-1/2 -translate-x-1/2">
-                        Recommended
-                      </Badge>
-                    )}
-                    {isCurrentPlan && (
-                      <Badge variant="secondary" className="absolute -top-3 left-1/2 -translate-x-1/2">
-                        Current Plan
-                      </Badge>
-                    )}
-                    
-                    <div className="flex items-center gap-2 mb-3">
-                      <Icon className="w-5 h-5 text-primary" />
-                      <h3 className="font-bold">{planOption.name}</h3>
-                    </div>
-                    
-                    <div className="mb-4">
-                      <span className="text-3xl font-bold">£{price}</span>
-                      <span className="text-muted-foreground">
-                        /{billingCycle === "yearly" ? "year" : "month"}
-                      </span>
-                    </div>
-                    
-                    <p className="text-sm text-muted-foreground mb-4">
-                      {planOption.description}
-                    </p>
-                    
-                    <ul className="space-y-2 mb-6 text-sm">
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-success" />
-                        {planOption.limits.quotesPerMonth === -1 
-                          ? "Unlimited quotes" 
-                          : `${planOption.limits.quotesPerMonth} quotes/month`
-                        }
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-success" />
-                        Email + PDF generation
-                      </li>
-                      <li className="flex items-center gap-2">
-                        <Check className="w-4 h-4 text-success" />
-                        Quote tracking
-                      </li>
-                      {planOption.limits.features.acceptanceTracking && (
-                        <li className="flex items-center gap-2">
-                          <Check className="w-4 h-4 text-success" />
-                          Acceptance + viewed tracking
-                        </li>
-                      )}
-                      {planOption.limits.features.priceLibrary && (
-                        <li className="flex items-center gap-2">
-                          <Check className="w-4 h-4 text-success" />
-                          Price library
-                        </li>
-                      )}
-                      {planOption.limits.features.teamMembers > 1 && (
-                        <li className="flex items-center gap-2">
-                          <Check className="w-4 h-4 text-success" />
-                          Up to {planOption.limits.features.teamMembers} team members
-                        </li>
-                      )}
-                      {planOption.limits.features.analytics && (
-                        <li className="flex items-center gap-2">
-                          <Check className="w-4 h-4 text-success" />
-                          Analytics dashboard
-                        </li>
-                      )}
-                    </ul>
-                    
-                    <Button
-                      variant={isCurrentPlan ? "outline" : "default"}
-                      className="w-full"
-                      disabled={isCurrentPlan || isLoading}
-                      onClick={() => handleCheckout(priceId, planOption.id)}
-                    >
-                      {isLoading ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : isCurrentPlan ? (
-                        "Current Plan"
-                      ) : hasStripeSubscription ? (
-                        "Change Plan"
-                      ) : (
-                        <>
-                          <CreditCard className="w-4 h-4 mr-2" />
-                          Subscribe
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-            
-            <p className="text-center text-sm text-muted-foreground mt-6">
-              All plans include a 7-day free trial. Cancel anytime.
-            </p>
+        <Card>
+          <CardHeader>
+            <CardTitle>One price. Everything in it.</CardTitle>
+            <CardDescription>
+              £{PLAN.priceMonthly} a month or £{PLAN.priceYearly} a year. {TRIAL_LINE} {VAT_LINE}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <ul className="space-y-2 text-sm">
+              {PLAN.features.map((feature) => (
+                <li key={feature} className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+
+            {canSubscribe && (
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Button size="lg" onClick={() => run("monthly")} disabled={busy !== null}>
+                    {busy === "monthly" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Subscribe monthly, £{PLAN.priceMonthly}
+                  </Button>
+                  <Button size="lg" variant="outline" onClick={() => run("yearly")} disabled={busy !== null}>
+                    {busy === "yearly" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Subscribe yearly, £{PLAN.priceYearly}
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">{chargeNote}</p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </main>

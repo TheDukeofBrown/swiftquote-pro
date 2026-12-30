@@ -20,3 +20,18 @@ verify_jwt = false
 
 [functions.quote-share-link]
 verify_jwt = false
+
+[functions.stripe-connect-webhook]
+verify_jwt = false
+
+[functions.create-booking-checkout]
+verify_jwt = false
+
+[functions.stripe-connect-onboard]
+verify_jwt = false
+
+[functions.stripe-connect-status]
+verify_jwt = false
+
+[functions.stripe-setup]
+verify_jwt = false

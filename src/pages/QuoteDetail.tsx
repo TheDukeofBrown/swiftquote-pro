@@ -54,7 +54,7 @@ export default function QuoteDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { company } = useCompany();
-  const { isActive, refetch: refetchSubscription } = useSubscription();
+  const { isReadOnly, refetch: refetchSubscription } = useSubscription();
   const { toast } = useToast();
   
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -139,14 +139,6 @@ export default function QuoteDetail() {
   const downloadPdf = async () => {
     if (!quote) return;
     
-    if (!isActive) {
-      toast({
-        title: "Subscription required",
-        description: "Please subscribe to download PDFs.",
-        variant: "destructive",
-      });
-      return;
-    }
 
     setPdfLoading(true);
     try {
@@ -264,7 +256,7 @@ export default function QuoteDetail() {
               )}
               <span className="hidden sm:inline">Download PDF</span>
             </Button>
-            {quote.status === "draft" && (
+            {quote.status === "draft" && !isReadOnly && (
               <Link to={`/quotes/${quote.id}/edit`}>
                 <Button variant="outline" size="sm">
                   <Edit className="w-4 h-4 mr-1" />
@@ -318,7 +310,7 @@ export default function QuoteDetail() {
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
-                {quote.status === "draft" && (
+                {quote.status === "draft" && !isReadOnly && (
                   <Link to={`/quotes/${quote.id}/sent`}>
                     <Button size="sm">
                       <Link2 className="w-4 h-4 mr-1" />

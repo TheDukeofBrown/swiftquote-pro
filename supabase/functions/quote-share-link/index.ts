@@ -83,6 +83,18 @@ Deno.serve(async (req) => {
       return json({ error: "Account locked – contact support", code: "COMPANY_LOCKED" }, 403);
     }
 
+    // Read-only accounts (trial over, not subscribed) can't share.
+    const { data: access, error: accessError } = await admin.rpc("company_access", {
+      _company_id: company.id,
+    });
+    if (accessError) {
+      console.error("Access check failed:", accessError);
+      return json({ error: "Couldn't check your plan. Try again." }, 500);
+    }
+    if (access?.full_access !== true) {
+      return json({ error: "Your account is read-only. Subscribe to share quotes.", code: "READ_ONLY" }, 403);
+    }
+
     if (!token) {
       const { data: created, error: tokenError } = await admin
         .from("quote_tokens")

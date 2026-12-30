@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 // Calls one of our backend functions as the signed-in user, the same way the
 // quote builder does, and surfaces the function's own error message.
-async function callFunction<T>(name: string, body: unknown, fallback: string): Promise<T> {
+export async function callFunction<T>(name: string, body: unknown, fallback: string): Promise<T> {
   const { data: sessionData } = await supabase.auth.getSession();
   const accessToken = sessionData.session?.access_token;
   if (!accessToken) throw new Error("You're signed out. Sign in and try again.");

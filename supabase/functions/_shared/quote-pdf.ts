@@ -141,11 +141,9 @@ export function buildQuotePdf(
   if (logo) {
     try {
       const size = fitLogo(logo.width, logo.height, 34, 26);
-      const pad = 2;
-      doc.setFillColor(255, 255, 255);
-      doc.roundedRect(margin, 20 - size.height / 2 - pad, size.width + pad * 2, size.height + pad * 2, 2, 2, "F");
-      doc.addImage(logo.dataUrl, logo.format, margin + pad, 20 - size.height / 2, size.width, size.height, undefined, "FAST");
-      textStartX = margin + size.width + pad * 2 + 6;
+      // The logo sits straight on the header, with no backing shape.
+      doc.addImage(logo.dataUrl, logo.format, margin, 20 - size.height / 2, size.width, size.height, undefined, "FAST");
+      textStartX = margin + size.width + 6;
     } catch (e) {
       console.error("Failed to add logo to PDF:", e);
     }
@@ -268,7 +266,8 @@ export function buildQuotePdf(
 
   y += 3;
   doc.setFillColor(...brandColor);
-  doc.rect(totalsX - 5, y - 5, pageWidth - margin - totalsX + 9, 14, "F");
+  // Right edge lines up with the table's right edge.
+  doc.rect(totalsX - 5, y - 5, pageWidth - margin - (totalsX - 5), 14, "F");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);

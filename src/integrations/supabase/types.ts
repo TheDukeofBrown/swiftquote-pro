@@ -649,46 +649,89 @@ export type Database = {
         }
         Relationships: []
       }
+      stripe_events: {
+        Row: {
+          event_created: string | null
+          event_id: string
+          event_type: string
+          received_at: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_created?: string | null
+          event_id: string
+          event_type: string
+          received_at?: string
+          source: string
+        }
+        Update: {
+          event_created?: string | null
+          event_id?: string
+          event_type?: string
+          received_at?: string
+          source?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
+          billing_interval: string | null
+          cancel_at_period_end: boolean
           canceled_at: string | null
           company_id: string
           created_at: string
           current_period_end: string | null
           current_period_start: string | null
+          free_access: boolean
+          free_access_until: string | null
           id: string
+          past_due_since: string | null
           plan: Database["public"]["Enums"]["subscription_plan"]
           status: Database["public"]["Enums"]["subscription_status"]
           stripe_customer_id: string | null
+          stripe_subscription_created: string | null
           stripe_subscription_id: string | null
           trial_ends_at: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          billing_interval?: string | null
+          cancel_at_period_end?: boolean
           canceled_at?: string | null
           company_id: string
           created_at?: string
           current_period_end?: string | null
           current_period_start?: string | null
+          free_access?: boolean
+          free_access_until?: string | null
           id?: string
+          past_due_since?: string | null
           plan?: Database["public"]["Enums"]["subscription_plan"]
           status?: Database["public"]["Enums"]["subscription_status"]
           stripe_customer_id?: string | null
+          stripe_subscription_created?: string | null
           stripe_subscription_id?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
         Update: {
+          billing_interval?: string | null
+          cancel_at_period_end?: boolean
           canceled_at?: string | null
           company_id?: string
           created_at?: string
           current_period_end?: string | null
           current_period_start?: string | null
+          free_access?: boolean
+          free_access_until?: string | null
           id?: string
+          past_due_since?: string | null
           plan?: Database["public"]["Enums"]["subscription_plan"]
           status?: Database["public"]["Enums"]["subscription_status"]
           stripe_customer_id?: string | null
+          stripe_subscription_created?: string | null
           stripe_subscription_id?: string | null
           trial_ends_at?: string | null
           updated_at?: string
@@ -860,12 +903,21 @@ export type Database = {
         Args: { p_company_id: string; p_note: string }
         Returns: boolean
       }
+      admin_set_free_access: {
+        Args: { p_company_id: string; p_enabled: boolean; p_until: string }
+        Returns: boolean
+      }
       admin_unlock_company: { Args: { p_company_id: string }; Returns: boolean }
       admin_verify_tenant_isolation: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
       can_modify_quotes: { Args: { _company_id: string }; Returns: boolean }
+      company_access: { Args: { _company_id: string }; Returns: Json }
+      company_has_full_access: {
+        Args: { _company_id: string }
+        Returns: boolean
+      }
       get_admin_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["admin_role"]
@@ -880,6 +932,7 @@ export type Database = {
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_company_locked: { Args: { _company_id: string }; Returns: boolean }
+      my_company_access: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
       admin_role: "super_admin" | "admin" | "support"

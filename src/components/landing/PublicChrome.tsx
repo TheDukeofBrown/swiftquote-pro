@@ -42,7 +42,9 @@ export function PublicHeader() {
             <Link to="/auth" className="signin">
               Sign in
             </Link>
-            <TradesLink className="btn small">Get started</TradesLink>
+            <Link to="/auth?tab=signup" className="btn small">
+              Get started
+            </Link>
           </nav>
         </div>
       </header>

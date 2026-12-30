@@ -13,6 +13,7 @@ import {
   PublicHeader,
   SectionLabel,
 } from "@/components/landing/PublicChrome";
+import { PLAN, TRIAL_LINE, VAT_LINE } from "@/config/plans";
 import type { Database } from "@/integrations/supabase/types";
 
 type TradeType = Database["public"]["Enums"]["trade_type"];
@@ -91,7 +92,7 @@ export default function Index() {
 
   const handleSelectTrade = (tradeId: TradeType) => {
     selectBrand(tradeId);
-    navigate("/auth");
+    navigate("/auth?tab=signup");
   };
 
   return (
@@ -234,6 +235,39 @@ export default function Index() {
           <p className="trade-links">
             More for <Link to="/plumbers">plumbers</Link> and <Link to="/electricians">electricians</Link>.
           </p>
+        </div>
+      </section>
+
+      <section className="ink pad" id="pricing">
+        <div className="wrap">
+          <SectionLabel number="05">Pricing</SectionLabel>
+          <h2>
+            One price. <span className="y">Everything in it.</span>
+          </h2>
+          <div className="split">
+            <div className="price">
+              <p className="amount display">
+                £{PLAN.priceMonthly}
+                <small>a month</small>
+              </p>
+              <p className="or">or £{PLAN.priceYearly} a year</p>
+              <p className="terms">{TRIAL_LINE}</p>
+              <p className="vat">{VAT_LINE}</p>
+              <Link to="/auth?tab=signup" className="btn">
+                Start free
+              </Link>
+            </div>
+            <ul className="points">
+              {PLAN.features.map((feature) => (
+                <li key={feature}>
+                  <LogoBadge />
+                  <div>
+                    <h3>{feature}</h3>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 

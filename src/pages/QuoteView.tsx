@@ -211,7 +211,8 @@ export default function QuoteView() {
     }
   };
 
-  const startStripeCheckout = async (stage_label?: string, amount?: number) => {
+  // The server works out what is due from the saved quote.
+  const startStripeCheckout = async () => {
     if (!quoteId) return;
     setResponding(true);
     try {
@@ -223,7 +224,7 @@ export default function QuoteView() {
             "Content-Type": "application/json",
             apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
           },
-          body: JSON.stringify({ token: quoteId, stage_label, amount }),
+          body: JSON.stringify({ token: quoteId }),
         }
       );
       const result = await res.json();
@@ -242,10 +243,7 @@ export default function QuoteView() {
     if (!quote) return;
     const stripeConnected = quote.company?.stripe_connect_status === "active";
     if (stripeConnected) {
-      await startStripeCheckout(
-        "Booking payment",
-        Number(quote.booking_payment_amount || 0)
-      );
+      await startStripeCheckout();
     } else {
       // Fallback: accept, show bank details
       await markAcceptedNoPayment();
@@ -262,7 +260,7 @@ export default function QuoteView() {
     const first = (quote.staged_payments || [])[0];
     if (!first) return;
     if (stripeConnected) {
-      await startStripeCheckout(first.label, Number(first.amount));
+      await startStripeCheckout();
     } else {
       await markAcceptedNoPayment();
       setBankFallback({ amount: Number(first.amount), label: first.label });

@@ -53,6 +53,8 @@ interface CompanyDetail {
     status: string;
     trial_ends_at: string | null;
     current_period_end: string | null;
+    free_access: boolean;
+    free_access_until: string | null;
   } | null;
   quotes: Array<{
     id: string;
@@ -88,7 +90,26 @@ export default function AdminCompanyDetail() {
   const [lockDialogOpen, setLockDialogOpen] = useState(false);
 
   const { canModify, adminRole } = useAdmin();
-  const { getCompanyDetail, lockCompany, unlockCompany, setCompanyNote } = useAdminActions();
+  const { getCompanyDetail, lockCompany, unlockCompany, setCompanyNote, setFreeAccess } = useAdminActions();
+  const [freeUntil, setFreeUntil] = useState("");
+
+  const saveFreeAccess = async (enabled: boolean) => {
+    if (!id) return;
+    setSaving(true);
+    try {
+      // The date is the last day of free access; empty means no end date.
+      const until = enabled && freeUntil ? new Date(`${freeUntil}T23:59:59`).toISOString() : null;
+      await setFreeAccess(id, enabled, until);
+      toast.success(enabled ? "Free access saved" : "Free access removed");
+      const data = await getCompanyDetail(id) as unknown as CompanyDetail;
+      setDetail(data);
+    } catch (err) {
+      console.error("Failed to save free access:", err);
+      toast.error("Couldn't save free access");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -354,6 +375,37 @@ export default function AdminCompanyDetail() {
                       <p>{format(new Date(subscription.trial_ends_at), "dd MMM yyyy")}</p>
                     </div>
                   )}
+                  <div className="space-y-2 border-t border-border pt-4">
+                    <Label htmlFor="free-access-until">Free access until</Label>
+                    <p className="text-sm text-muted-foreground">
+                      {subscription.free_access
+                        ? subscription.free_access_until
+                          ? `On, until ${format(new Date(subscription.free_access_until), "dd MMM yyyy")}`
+                          : "On, with no end date"
+                        : "Off"}
+                    </p>
+                    {canModify && (
+                      <>
+                        <Input
+                          id="free-access-until"
+                          type="date"
+                          value={freeUntil}
+                          onChange={(e) => setFreeUntil(e.target.value)}
+                        />
+                        <p className="text-xs text-muted-foreground">Leave the date empty for no end date.</p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" onClick={() => saveFreeAccess(true)} disabled={saving}>
+                            Give free access
+                          </Button>
+                          {subscription.free_access && (
+                            <Button size="sm" variant="outline" onClick={() => saveFreeAccess(false)} disabled={saving}>
+                              Remove free access
+                            </Button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </>
               ) : (
                 <p className="text-muted-foreground">No subscription data</p>

@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useBrand } from "@/contexts/BrandContext";
-import { useSubscription } from "@/contexts/SubscriptionContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,10 +12,9 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { UsageDisplay } from "@/components/UsageDisplay";
 import { LogoUpload } from "@/components/LogoUpload";
 import { PriceLibrarySettings } from "@/components/PriceLibrarySettings";
-import { PLANS, getPlanInfo } from "@/config/plans";
+import { PLAN, VAT_LINE } from "@/config/plans";
 import { ArrowLeft, Loader2, Save, LogOut, Check, Crown, Zap, Clock, Library, Wallet, Landmark, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +25,6 @@ export default function Settings() {
   const { signOut } = useAuth();
   const { company, refetch } = useCompany();
   const { brand } = useBrand();
-  const { plan, isTrialing, trialDaysRemaining } = useSubscription();
   const { toast } = useToast();
 
   const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "business");
@@ -136,8 +133,6 @@ export default function Settings() {
     navigate("/auth");
   };
 
-  const currentPlanInfo = getPlanInfo(plan);
-  const PlanIcon = plan === "business" ? Crown : plan === "pro" ? Zap : Clock;
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -418,107 +413,17 @@ export default function Settings() {
 
 
           <TabsContent value="billing" className="space-y-6">
-            {/* Current Plan & Usage */}
-            <UsageDisplay />
-
-            {/* Plan Selection */}
             <Card>
               <CardHeader>
-                <CardTitle>Choose Your Plan</CardTitle>
+                <CardTitle>{PLAN.name}</CardTitle>
                 <CardDescription>
-                  {isTrialing 
-                    ? `Your trial ends in ${trialDaysRemaining} days. Upgrade to keep full access.`
-                    : "Select a plan that fits your business needs"
-                  }
+                  £{PLAN.priceMonthly} a month or £{PLAN.priceYearly} a year. {VAT_LINE}.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid md:grid-cols-3 gap-4">
-                  {PLANS.map((planOption) => {
-                    const isCurrentPlan = planOption.id === plan;
-                    const Icon = planOption.id === "business" ? Crown : planOption.id === "pro" ? Zap : Clock;
-                    
-                    return (
-                      <div
-                        key={planOption.id}
-                        className={cn(
-                          "relative p-5 rounded-xl border-2 transition-all",
-                          isCurrentPlan 
-                            ? "border-primary bg-primary/5" 
-                            : "border-border hover:border-primary/50",
-                          planOption.recommended && !isCurrentPlan && "ring-2 ring-primary/20"
-                        )}
-                      >
-                        {planOption.recommended && (
-                          <Badge className="absolute -top-2 left-1/2 -translate-x-1/2 text-xs">
-                            Recommended
-                          </Badge>
-                        )}
-                        
-                        <div className="flex items-center gap-2 mb-3">
-                          <Icon className="w-5 h-5 text-primary" />
-                          <h3 className="font-bold">{planOption.name}</h3>
-                        </div>
-                        
-                        <div className="mb-4">
-                          <span className="text-3xl font-bold">£{planOption.priceMonthly}</span>
-                          <span className="text-muted-foreground">/month</span>
-                        </div>
-                        
-                        <p className="text-sm text-muted-foreground mb-4">
-                          {planOption.description}
-                        </p>
-                        
-                        <ul className="space-y-2 mb-4 text-sm">
-                          <li className="flex items-center gap-2">
-                            <Check className="w-4 h-4 text-success" />
-                            {planOption.limits.quotesPerMonth === -1 
-                              ? "Unlimited quotes" 
-                              : `${planOption.limits.quotesPerMonth} quotes/month`
-                            }
-                          </li>
-                          <li className="flex items-center gap-2">
-                            <Check className="w-4 h-4 text-success" />
-                            {planOption.limits.pdfDownloads === -1 
-                              ? "Unlimited PDFs" 
-                              : `${planOption.limits.pdfDownloads} PDFs/month`
-                            }
-                          </li>
-                          {planOption.limits.features.priceLibrary && (
-                            <li className="flex items-center gap-2">
-                              <Check className="w-4 h-4 text-success" />
-                              Price library
-                            </li>
-                          )}
-                          {planOption.limits.features.emailSending && (
-                            <li className="flex items-center gap-2">
-                              <Check className="w-4 h-4 text-success" />
-                              Email sending
-                            </li>
-                          )}
-                          {planOption.limits.features.teamMembers > 1 && (
-                            <li className="flex items-center gap-2">
-                              <Check className="w-4 h-4 text-success" />
-                              Up to {planOption.limits.features.teamMembers} team members
-                            </li>
-                          )}
-                        </ul>
-                        
-                        <Button
-                          variant={isCurrentPlan ? "outline" : "default"}
-                          className="w-full"
-                          disabled={isCurrentPlan || planOption.id === "free"}
-                        >
-                          {isCurrentPlan ? "Current Plan" : planOption.id === "free" ? "Free Trial" : "Upgrade"}
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-                
-                <p className="text-center text-sm text-muted-foreground mt-6">
-                  To change your plan, call Wayne on 07346 822659.
-                </p>
+                <Link to="/billing" className="font-medium text-foreground underline underline-offset-4">
+                  See your plan and billing
+                </Link>
               </CardContent>
             </Card>
           </TabsContent>

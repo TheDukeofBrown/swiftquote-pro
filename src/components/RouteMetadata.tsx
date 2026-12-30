@@ -26,6 +26,7 @@ const publicPages: Record<string, { title: string; description: string; url: str
 
 const pageTitles: [string, string][] = [
   ["/auth", "Sign in — QuoteProper"],
+  ["/reset-password", "Set a new password — QuoteProper"],
   ["/onboarding", "Set up your business — QuoteProper"],
   ["/dashboard", "Dashboard — QuoteProper"],
   ["/quotes", "Quotes — QuoteProper"],
