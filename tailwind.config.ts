@@ -21,7 +21,16 @@ export default {
         foreground: "hsl(var(--foreground))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
+          hover: "hsl(var(--primary-hover))",
           foreground: "hsl(var(--primary-foreground))",
+        },
+        brand: {
+          yellow: "hsl(var(--brand-yellow))",
+          "yellow-dark": "hsl(var(--brand-yellow-dark))",
+          ink: "hsl(var(--brand-ink))",
+          panel: "hsl(var(--brand-panel))",
+          line: "hsl(var(--brand-line))",
+          paper: "hsl(var(--brand-paper))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -66,13 +75,35 @@ export default {
           ring: "hsl(var(--sidebar-ring))",
         },
       },
+      // Text versions of the fill colours, so coloured text always passes AA:
+      // text-primary is ink on light and yellow on dark; green and orange text
+      // use a darker shade on light backgrounds.
+      textColor: {
+        primary: {
+          DEFAULT: "hsl(var(--primary-text))",
+          foreground: "hsl(var(--primary-foreground))",
+        },
+        success: {
+          DEFAULT: "hsl(var(--success-text))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        destructive: {
+          DEFAULT: "hsl(var(--destructive-text))",
+          foreground: "hsl(var(--destructive-foreground))",
+        },
+        warning: {
+          DEFAULT: "hsl(var(--warning-text))",
+          foreground: "hsl(var(--warning-foreground))",
+        },
+      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        sans: ["Hanken Grotesk", "system-ui", "sans-serif"],
+        display: ["Archivo", "Hanken Grotesk", "system-ui", "sans-serif"],
       },
       keyframes: {
         "accordion-down": {

@@ -23,7 +23,7 @@ export const brands: Record<TradeType, BrandConfig> = {
   plumber: {
     id: "plumber",
     name: "PlumbQuote",
-    tagline: "Professional plumbing quotes in seconds",
+    tagline: "Professional plumbing quotes, sent from site",
     description: "The fast, professional way for plumbers to quote jobs",
     primaryHue: 200, // Blue
     accentHue: 190,
@@ -45,7 +45,7 @@ export const brands: Record<TradeType, BrandConfig> = {
   electrician: {
     id: "electrician",
     name: "SparkQuote",
-    tagline: "Professional electrical quotes in under 60 seconds",
+    tagline: "Professional electrical quotes, sent from site",
     description: "Built for busy electricians who need professional quotes on the go",
     primaryHue: 220, // Navy / Electric blue
     accentHue: 45, // Yellow accent
@@ -67,7 +67,7 @@ export const brands: Record<TradeType, BrandConfig> = {
   plasterer: {
     id: "plasterer",
     name: "PlasterQuote",
-    tagline: "Clear, simple plastering quotes in under 60 seconds",
+    tagline: "Clear, simple plastering quotes",
     description: "Built for busy plasterers who'd rather be on-site than doing paperwork",
     primaryHue: 240, // Neutral grey / slate
     accentHue: 220, // Soft blue-grey
@@ -89,7 +89,7 @@ export const brands: Record<TradeType, BrandConfig> = {
   builder: {
     id: "builder",
     name: "BuildQuote",
-    tagline: "Professional building quotes in under 60 seconds",
+    tagline: "Professional building quotes without spreadsheets",
     description: "Built for busy builders who want less admin and more building",
     primaryHue: 215, // Slate / charcoal
     accentHue: 25, // Orange accent (subtle)
@@ -113,13 +113,13 @@ export const brands: Record<TradeType, BrandConfig> = {
   painter: {
     id: "painter",
     name: "PaintQuote",
-    tagline: "Fast, professional decorating quotes in under 60 seconds",
+    tagline: "Professional decorating quotes, priced properly",
     description: "Built for painters & decorators who want to quote fast and look professional",
     primaryHue: 160, // Deep green
     accentHue: 45, // Cream/warm neutral
     icon: "Paintbrush",
     features: [
-      "Room quotes in seconds",
+      "Room-by-room quotes",
       "Prep & materials included",
       "Professional PDF output",
     ],
@@ -136,8 +136,8 @@ export const brands: Record<TradeType, BrandConfig> = {
   roofer: {
     id: "roofer",
     name: "RoofQuote",
-    tagline: "Send roofing quotes fast — without paperwork",
-    description: "Built for roofers who want to quote jobs quickly and win more work",
+    tagline: "Roofing quotes without the paperwork",
+    description: "Built for roofers who want quoting off their plate",
     primaryHue: 220, // Dark grey/slate
     accentHue: 50, // Safety yellow (subtle)
     icon: "Home",
@@ -158,24 +158,25 @@ export const brands: Record<TradeType, BrandConfig> = {
   },
 };
 
-// Platform brand - QuoteSorted is the master brand
+// Platform brand - QuoteProper is the master brand
 export const platformBrand = {
-  name: "QuoteSorted",
-  tagline: "Stop quoting timewasters. Get paid on time.",
+  name: "QuoteProper",
+  byline: "by Buildstax",
+  tagline: "Quote it. Send it. Done proper.",
   description: "The quoting platform built for UK tradespeople",
 };
 
 // Default brand for unauthenticated users or landing page
 export const defaultBrand: Omit<BrandConfig, "id"> & { id: null } = {
   id: null,
-  name: "QuoteSorted",
-  tagline: "Stop quoting timewasters. Get paid on time.",
+  name: "QuoteProper",
+  tagline: "Quote it. Send it. Done proper.",
   description: "The quoting platform built for UK tradespeople",
   primaryHue: 220,
   accentHue: 210,
   icon: "Zap",
   features: [
-    "60-second quote creation",
+    "Quotes built from your saved prices",
     "Professional PDF output",
     "Customer tracking",
   ],

@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import BrandLogo from "@/components/BrandLogo";
 import { UsageDisplay } from "@/components/UsageDisplay";
 import { ReadOnlyGuard } from "@/components/FeatureGate";
 import { QuickQuoteModal } from "@/components/QuickQuoteModal";
@@ -203,31 +202,11 @@ export default function Dashboard() {
     <div className="min-h-screen bg-muted/30">
       {/* Header */}
       <header className="bg-card border-b border-border sticky top-0 z-10">
-        <div className="container flex items-center justify-between h-16">
-          <Link to="/dashboard">
-            <BrandLogo size="sm" />
-          </Link>
-          
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground hidden md:inline">
-              {company?.business_name}
-            </span>
-            {user?.email === "lordbrown@me.com" && (
-              <Link to="/admin">
-                <Button variant="ghost" size="icon" title="Admin Console">
-                  <Shield className="w-4 h-4" />
-                </Button>
-              </Link>
-            )}
-            <Link to="/settings">
-              <Button variant="ghost" size="icon">
-                <Settings className="w-4 h-4" />
-              </Button>
-            </Link>
-            <Button variant="ghost" size="icon" onClick={signOut}>
-              <LogOut className="w-4 h-4" />
-            </Button>
-          </div>
+        <div className="container flex items-center justify-between h-14">
+          <h1 className="font-semibold">Dashboard</h1>
+          <span className="text-sm text-muted-foreground truncate max-w-[60%]">
+            {company?.business_name}
+          </span>
         </div>
       </header>
 

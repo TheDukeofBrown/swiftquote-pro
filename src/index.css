@@ -2,108 +2,137 @@
 @tailwind components;
 @tailwind utilities;
 
-/* QuoteForge Design System - Professional Trade SaaS */
+/* QuoteProper design system — hi-vis yellow and black.
+   Roughly 70% ink, 20% light, 10% yellow.
+   Yellow is a fill with ink text on it, or text on ink. Never yellow text on light. */
 
 @layer base {
-  :root {
-    /* Core palette - Professional slate/blue */
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+  :root,
+  .light {
+    /* Fixed brand colours (the same in every theme) */
+    --brand-yellow: 50 100% 50%;       /* #FFD400 */
+    --brand-yellow-dark: 50 100% 44%;  /* #E0B900 */
+    --brand-ink: 228 12% 8%;           /* #131418 */
+    --brand-panel: 223 11% 12%;        /* #1B1D22 */
+    --brand-line: 218 10% 23%;         /* #34383F */
+    --brand-paper: 47 27% 94%;         /* #F3F1EA */
+    --brand-green: 152 72% 43%;        /* #1FBE74 — accepted only */
+    --brand-orange: 16 100% 56%;       /* #FF5A1F — alerts only */
 
-    /* Card surfaces */
+    /* Light theme: working screens. Light background, white cards. */
+    --background: var(--brand-paper);
+    --foreground: var(--brand-ink);
+
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: var(--brand-ink);
 
-    /* Popover surfaces */
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: var(--brand-ink);
 
-    /* Primary - Trust blue */
-    --primary: 217 91% 60%;
-    --primary-foreground: 0 0% 100%;
+    /* Primary is a yellow fill with ink text */
+    --primary: var(--brand-yellow);
+    --primary-hover: var(--brand-yellow-dark);
+    --primary-foreground: var(--brand-ink);
+    /* text-primary: ink on light, yellow on dark */
+    --primary-text: var(--brand-ink);
 
-    /* Secondary - Slate */
-    --secondary: 215 25% 95%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 47 22% 89%;
+    --secondary-foreground: var(--brand-ink);
 
-    /* Muted surfaces */
-    --muted: 215 25% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 47 22% 91%;
+    /* A shade darker than #6C6F77 so small grey text passes AA on the light background */
+    --muted-foreground: 224 5% 39%;
 
-    /* Accent */
-    --accent: 215 25% 93%;
-    --accent-foreground: 222 47% 11%;
+    --accent: 47 24% 88%;
+    --accent-foreground: var(--brand-ink);
 
-    /* Destructive */
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
+    /* Alerts: orange fill with ink text; darker orange when used as text on light */
+    --destructive: var(--brand-orange);
+    --destructive-foreground: var(--brand-ink);
+    --destructive-text: 17 87% 35%;
 
-    /* Success - for accepted quotes */
-    --success: 142 76% 36%;
-    --success-foreground: 0 0% 100%;
+    /* Accepted: green fill with ink text; darker green when used as text on light */
+    --success: var(--brand-green);
+    --success-foreground: var(--brand-ink);
+    --success-text: 152 75% 24%;
 
-    /* Warning - for pending items */
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
+    --warning: var(--brand-orange);
+    --warning-foreground: var(--brand-ink);
+    --warning-text: 17 87% 35%;
 
-    /* Borders and inputs */
-    --border: 215 25% 90%;
-    --input: 215 25% 90%;
-    --ring: 217 91% 60%;
+    --border: 46 15% 82%;
+    --input: 46 12% 72%;
+    --ring: var(--brand-ink);
 
-    --radius: 0.5rem;
+    --radius: 0.375rem;
 
-    /* Sidebar */
-    --sidebar-background: 222 47% 8%;
-    --sidebar-foreground: 215 25% 90%;
-    --sidebar-primary: 217 91% 60%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 47% 15%;
-    --sidebar-accent-foreground: 215 25% 90%;
-    --sidebar-border: 222 47% 18%;
-    --sidebar-ring: 217 91% 60%;
+    --sidebar-background: var(--brand-ink);
+    --sidebar-foreground: var(--brand-paper);
+    --sidebar-primary: var(--brand-yellow);
+    --sidebar-primary-foreground: var(--brand-ink);
+    --sidebar-accent: var(--brand-panel);
+    --sidebar-accent-foreground: var(--brand-paper);
+    --sidebar-border: var(--brand-line);
+    --sidebar-ring: var(--brand-yellow);
 
-    /* Custom tokens */
-    --gradient-primary: linear-gradient(135deg, hsl(217 91% 60%) 0%, hsl(222 47% 35%) 100%);
-    --gradient-hero: linear-gradient(180deg, hsl(222 47% 8%) 0%, hsl(222 47% 15%) 100%);
-    --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-    --shadow-elevated: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    --shadow-card: 0 1px 2px 0 hsl(var(--brand-ink) / 0.08);
+    --shadow-elevated: 0 12px 28px -12px hsl(var(--brand-ink) / 0.35);
   }
 
+  /* Dark theme: public pages, sign-in and the menu. */
   .dark {
-    --background: 222 47% 8%;
-    --foreground: 215 25% 95%;
+    --background: var(--brand-ink);
+    --foreground: var(--brand-paper);
 
-    --card: 222 47% 11%;
-    --card-foreground: 215 25% 95%;
+    --card: var(--brand-panel);
+    --card-foreground: var(--brand-paper);
 
-    --popover: 222 47% 11%;
-    --popover-foreground: 215 25% 95%;
+    --popover: var(--brand-panel);
+    --popover-foreground: var(--brand-paper);
 
-    --primary: 217 91% 60%;
+    --primary: var(--brand-yellow);
+    --primary-hover: var(--brand-yellow-dark);
+    --primary-foreground: var(--brand-ink);
+    --primary-text: var(--brand-yellow);
+
+    --secondary: 222 10% 17%;
+    --secondary-foreground: var(--brand-paper);
+
+    --muted: 222 10% 15%;
+    --muted-foreground: 220 6% 64%; /* #9CA0A8 */
+
+    --accent: 222 10% 18%;
+    --accent-foreground: var(--brand-paper);
+
+    --destructive: var(--brand-orange);
+    --destructive-foreground: var(--brand-ink);
+    --destructive-text: var(--brand-orange);
+
+    --success: var(--brand-green);
+    --success-foreground: var(--brand-ink);
+    --success-text: var(--brand-green);
+
+    --warning: var(--brand-orange);
+    --warning-foreground: var(--brand-ink);
+    --warning-text: var(--brand-orange);
+
+    --border: var(--brand-line);
+    --input: 218 9% 34%;
+    --ring: var(--brand-yellow);
+  }
+
+  /* What the customer sees belongs to the tradesperson: no yellow. */
+  .customer-plain {
+    --background: 0 0% 96%;
+    --primary: var(--brand-ink);
+    --primary-hover: 228 10% 20%;
     --primary-foreground: 0 0% 100%;
-
-    --secondary: 222 47% 18%;
-    --secondary-foreground: 215 25% 95%;
-
-    --muted: 222 47% 15%;
-    --muted-foreground: 215 20% 65%;
-
-    --accent: 222 47% 18%;
-    --accent-foreground: 215 25% 95%;
-
-    --destructive: 0 62% 30%;
-    --destructive-foreground: 215 25% 95%;
-
-    --success: 142 76% 36%;
-    --success-foreground: 0 0% 100%;
-
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-
-    --border: 222 47% 18%;
-    --input: 222 47% 18%;
-    --ring: 217 91% 60%;
+    --primary-text: var(--brand-ink);
+    --ring: var(--brand-ink);
+    --muted: 0 0% 94%;
+    --secondary: 0 0% 92%;
+    --accent: 0 0% 92%;
+    --border: 0 0% 86%;
   }
 }
 
@@ -114,68 +143,95 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  /* Smooth focus styles */
   *:focus-visible {
     @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
 }
 
 @layer components {
-  /* Status badge variants */
+  /* Uppercase headline: Archivo at width 125, weight 800–900 */
+  .headline {
+    font-family: "Archivo", "Hanken Grotesk", system-ui, sans-serif;
+    font-stretch: 125%;
+    font-variation-settings: "wdth" 125;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    line-height: 1.02;
+  }
+
+  /* Wordmark: Archivo, not uppercased */
+  .wordmark {
+    font-family: "Archivo", "Hanken Grotesk", system-ui, sans-serif;
+    font-stretch: 125%;
+    font-variation-settings: "wdth" 125;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  /* Thin black and yellow diagonal stripe, used sparingly as a divider */
+  .hazard-stripe {
+    height: 8px;
+    background: repeating-linear-gradient(
+      -45deg,
+      hsl(var(--brand-yellow)) 0 12px,
+      hsl(var(--brand-ink)) 12px 24px
+    );
+  }
+
+  /* "Done proper" stamp for accepted quotes (inside the app only) */
+  .stamp {
+    @apply inline-flex items-center gap-1.5 px-3 py-1.5 border-2 rounded-sm;
+    font-family: "Archivo", "Hanken Grotesk", system-ui, sans-serif;
+    font-stretch: 125%;
+    font-variation-settings: "wdth" 125;
+    font-weight: 900;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: hsl(var(--success-text));
+    border-color: hsl(var(--success-text));
+    transform: rotate(-4deg);
+  }
+
+  /* Status badges */
   .status-draft {
     @apply bg-muted text-muted-foreground;
   }
-  
+
   .status-sent {
-    @apply bg-primary/10 text-primary;
-  }
-  
-  .status-viewed {
-    @apply bg-warning/10 text-warning;
-  }
-  
-  .status-accepted {
-    @apply bg-success/10 text-success;
-  }
-  
-  .status-declined {
-    @apply bg-destructive/10 text-destructive;
+    @apply bg-primary text-primary-foreground;
   }
 
-  /* Card hover effect */
+  .status-viewed {
+    @apply bg-foreground text-background;
+  }
+
+  .status-accepted {
+    @apply bg-success text-success-foreground;
+  }
+
+  .status-declined {
+    @apply bg-destructive/15 text-destructive;
+  }
+
   .card-interactive {
     @apply transition-shadow duration-200 hover:shadow-md;
   }
 
-  /* Quote item row */
   .quote-item-row {
     @apply grid gap-3 items-start p-3 rounded-lg bg-muted/50 border border-border;
   }
 
-  /* Stat card */
   .stat-card {
-    @apply p-4 rounded-xl bg-card border border-border shadow-sm;
+    @apply p-4 rounded-lg bg-card border border-border shadow-sm;
   }
 }
 
 @layer utilities {
-  /* Text gradient */
-  .text-gradient {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
-  /* Hero gradient background */
-  .bg-hero-gradient {
-    background: var(--gradient-hero);
-  }
-
-  /* Fade in animation */
   .animate-fade-in {
     animation: fadeIn 0.3s ease-out;
   }
@@ -191,7 +247,6 @@
     }
   }
 
-  /* Slide up animation */
   .animate-slide-up {
     animation: slideUp 0.4s ease-out;
   }

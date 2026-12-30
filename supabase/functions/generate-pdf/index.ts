@@ -195,7 +195,7 @@ function generateQuotePDF(quote: Quote, company: Company, items: QuoteItem[], lo
     painter: "PaintQuote",
     roofer: "RoofQuote",
   };
-  const brandName = tradeNames[company.trade] || "QuoteTrack";
+  const brandName = tradeNames[company.trade] || "QuoteProper";
 
   // ===== HEADER =====
   // Clean header with company name prominent
@@ -406,7 +406,7 @@ function generateQuotePDF(quote: Quote, company: Company, items: QuoteItem[], lo
   const footerY = pageHeight - 12;
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
-  doc.text(`${brandName} — Powered by QuoteSorted`, pageWidth / 2, footerY, { align: "center" });
+  doc.text("Sent with QuoteProper", pageWidth / 2, footerY, { align: "center" });
 
   return doc;
 }

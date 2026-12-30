@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, act, waitFor } from "@testing-library/react";
+import { render, act, waitFor, screen } from "@testing-library/react";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { useState, type ReactNode } from "react";
 
 const h = vi.hoisted(() => {
@@ -17,6 +18,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: h.from } })
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => h.authState }));
 
 import { CompanyProvider, useCompany } from "@/contexts/CompanyContext";
+import ProtectedRoute from "@/components/ProtectedRoute";
 
 let setUser: (u: { id: string } | null) => void;
 
@@ -88,5 +90,66 @@ describe("CompanyContext", () => {
       </AuthHarness>
     );
     expect(h.records[h.records.length - 1]).toBe("anon:ready:none");
+  });
+
+  it("shows the couldn't-load message, never onboarding, when the lookup fails", async () => {
+    h.maybeSingle.mockResolvedValue({ data: null, error: { message: "boom" } });
+    h.authState.loading = false;
+
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <AuthHarness>
+          <Routes>
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute requireCompany>
+                  <div>DASHBOARD</div>
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/onboarding" element={<div>ONBOARDING</div>} />
+          </Routes>
+        </AuthHarness>
+      </MemoryRouter>
+    );
+
+    await act(async () => {
+      setUser({ id: "u1" });
+    });
+
+    expect(await screen.findByText("We couldn't load your account.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("ONBOARDING")).not.toBeInTheDocument();
+    expect(screen.queryByText("DASHBOARD")).not.toBeInTheDocument();
+  });
+
+  it("still sends a user with no company to onboarding when the lookup succeeds", async () => {
+    h.maybeSingle.mockResolvedValue({ data: null, error: null });
+    h.authState.loading = false;
+
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <AuthHarness>
+          <Routes>
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute requireCompany>
+                  <div>DASHBOARD</div>
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/onboarding" element={<div>ONBOARDING</div>} />
+          </Routes>
+        </AuthHarness>
+      </MemoryRouter>
+    );
+
+    await act(async () => {
+      setUser({ id: "u1" });
+    });
+
+    expect(await screen.findByText("ONBOARDING")).toBeInTheDocument();
   });
 });

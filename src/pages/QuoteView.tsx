@@ -264,7 +264,7 @@ export default function QuoteView() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted/30">
+      <div className="customer-plain min-h-screen flex items-center justify-center bg-muted/30">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
@@ -272,7 +272,7 @@ export default function QuoteView() {
 
   if (errorCode === "TOKEN_EXPIRED" || errorCode === "TOKEN_REVOKED") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+      <div className="customer-plain min-h-screen flex items-center justify-center bg-muted/30 p-4">
         <Card className="max-w-md w-full">
           <CardContent className="pt-6 text-center">
             <Clock className="w-12 h-12 text-amber-500 mx-auto mb-4" />
@@ -292,7 +292,7 @@ export default function QuoteView() {
 
   if (error && !quote) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+      <div className="customer-plain min-h-screen flex items-center justify-center bg-muted/30 p-4">
         <Card className="max-w-md w-full">
           <CardContent className="pt-6 text-center">
             <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-4" />
@@ -307,7 +307,7 @@ export default function QuoteView() {
   if (!quote) return null;
 
   const brandHue = quote.company?.trade ? tradeColors[quote.company.trade] : "215 16% 47%";
-  const brandName = quote.company?.trade ? tradeNames[quote.company.trade] : "QuoteReady";
+  const brandName = quote.company?.trade ? tradeNames[quote.company.trade] : "QuoteProper";
   const isResolved = quote.status === "accepted" || quote.status === "declined";
   const stripeConnected = quote.company?.stripe_connect_status === "active";
 
@@ -478,7 +478,7 @@ export default function QuoteView() {
   };
 
   return (
-    <div className="min-h-screen bg-muted/30 py-8 px-4">
+    <div className="customer-plain min-h-screen bg-muted/30 py-8 px-4">
       <div className="max-w-2xl mx-auto space-y-6">
         {justPaid && (
           <Card className="border-green-500 bg-green-50 dark:bg-green-950/20">
@@ -756,7 +756,7 @@ export default function QuoteView() {
         ) : null}
 
         <p className="text-center text-xs text-muted-foreground py-4">
-          {brandName} — Powered by QuoteReady
+          Sent with QuoteProper
         </p>
       </div>
     </div>

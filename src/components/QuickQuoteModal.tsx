@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Zap, Send, Loader2, Plus, X, Library } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { sendQuoteEmail } from "@/lib/quoteDelivery";
 
 type PriceItemType = "labour" | "material" | "service" | "uplift";
 
@@ -123,27 +124,29 @@ export function QuickQuoteModal({ open, onOpenChange }: QuickQuoteModalProps) {
     }
 
     setSending(true);
+    const email = customerEmail.trim();
+    let quoteId: string | null = null;
     try {
-      // Create quote
+      // 1. Save as a draft. Only the server may mark a quote as sent.
       const { data: quote, error: quoteError } = await supabase
         .from("quotes")
         .insert({
           company_id: company.id,
           customer_name: customerName.trim(),
-          customer_email: customerEmail.trim() || null,
+          customer_email: email || null,
           subtotal: total,
           vat_amount: vatAmount,
           total: grandTotal,
           reference: "",
-          status: "sent",
-          sent_at: new Date().toISOString(),
+          status: "draft",
         })
         .select()
         .single();
 
       if (quoteError || !quote) throw quoteError || new Error("Failed to create quote");
+      quoteId = quote.id;
 
-      // Add items
+      // 2. Save the items and check they all went in.
       const itemsToInsert = items.map((item, index) => ({
         quote_id: quote.id,
         description: item.description,
@@ -154,21 +157,43 @@ export function QuickQuoteModal({ open, onOpenChange }: QuickQuoteModalProps) {
         sort_order: index,
       }));
 
-      await supabase.from("quote_items").insert(itemsToInsert);
+      const { data: savedItems, error: itemsError } = await supabase
+        .from("quote_items")
+        .insert(itemsToInsert)
+        .select("id");
 
-      // Reset form
+      if (itemsError || !savedItems || savedItems.length !== itemsToInsert.length) {
+        // Don't leave a quote with missing lines behind.
+        await supabase.from("quotes").delete().eq("id", quote.id);
+        quoteId = null;
+        throw itemsError || new Error("The quote items didn't save. Nothing was sent.");
+      }
+
+      // 3. With an email, send it. Without one, it stays a draft and the next
+      //    screen offers a link to share instead.
+      if (email) {
+        try {
+          await sendQuoteEmail(quote.id);
+          toast({ title: "Quote sent", description: `Emailed to ${email}` });
+        } catch (sendError) {
+          toast({
+            title: "Saved as a draft — the email didn't send",
+            description: sendError instanceof Error ? sendError.message : "Try again from the quote.",
+            variant: "destructive",
+          });
+        }
+      }
+
       setCustomerName("");
       setCustomerEmail("");
       setItems([]);
       onOpenChange(false);
-
-      // Navigate to success
       navigate(`/quotes/${quote.id}/sent`);
     } catch (err: any) {
       console.error("Quick quote error:", err);
       toast({
-        title: "Error",
-        description: err.message || "Failed to send quote",
+        title: quoteId ? "Saved as a draft" : "Quote not saved",
+        description: err?.message || "Something went wrong. Try again.",
         variant: "destructive",
       });
     } finally {
@@ -190,7 +215,7 @@ export function QuickQuoteModal({ open, onOpenChange }: QuickQuoteModalProps) {
             Quick Quote
           </DialogTitle>
           <DialogDescription>
-            Send a quote in under 60 seconds
+            Tap up to 3 saved prices and send. No email? You'll get a link to share.
           </DialogDescription>
         </DialogHeader>
 
@@ -319,7 +344,7 @@ export function QuickQuoteModal({ open, onOpenChange }: QuickQuoteModalProps) {
               ) : (
                 <Send className="w-4 h-4 mr-2" />
               )}
-              Send Quote
+              {customerEmail.trim() ? "Send quote" : "Save & get link"}
             </Button>
           </div>
         </div>

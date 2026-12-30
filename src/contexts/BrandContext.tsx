@@ -19,16 +19,10 @@ const BrandContext = createContext<BrandContextType | undefined>(undefined);
 function applyBrandTheme(primaryHue: number, accentHue: number) {
   const root = document.documentElement;
   
-  // Apply brand-specific hues to CSS custom properties
+  // The trade hue is only for that trade's small icon. It must never touch
+  // --primary, --primary-foreground or --ring: buttons stay QuoteProper yellow.
   root.style.setProperty("--brand-primary-hue", String(primaryHue));
   root.style.setProperty("--brand-accent-hue", String(accentHue));
-  
-  // Update primary color with the brand hue
-  root.style.setProperty("--primary", `${primaryHue} 70% 45%`);
-  root.style.setProperty("--primary-foreground", `${primaryHue} 10% 98%`);
-  
-  // Update ring color
-  root.style.setProperty("--ring", `${primaryHue} 70% 45%`);
 }
 
 function getStoredBrandId(): TradeType | null {

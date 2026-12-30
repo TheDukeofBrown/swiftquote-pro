@@ -221,8 +221,8 @@ export default function Onboarding() {
           >
             <ArrowLeft className="mr-2 w-4 h-4" /> Back to Home
           </Button>
-          <h1 className="text-3xl font-bold text-foreground mb-2">Set Up Your {selectedBrand?.name || "SwiftQuote"}</h1>
-          <p className="text-muted-foreground">Quick setup — you'll be quoting in under 60 seconds</p>
+          <h1 className="text-3xl font-bold text-foreground mb-2">Set up your {selectedBrand?.name || "QuoteProper"}</h1>
+          <p className="text-muted-foreground">A few details and you're ready to quote</p>
         </div>
 
         {/* Progress indicator */}

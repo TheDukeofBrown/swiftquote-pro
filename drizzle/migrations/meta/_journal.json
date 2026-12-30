@@ -8,6 +8,13 @@
       "when": 1798629960624,
       "tag": "0000_restore_data_api_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798631670958,
+      "tag": "0001_lock_down_table_rights",
+      "breakpoints": true
     }
   ]
 }

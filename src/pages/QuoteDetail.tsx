@@ -12,6 +12,8 @@ import {
   ArrowLeft,
   Edit,
   Send,
+  Link2,
+  Check,
   Download,
   CheckCircle2,
   Clock,
@@ -308,21 +310,29 @@ export default function QuoteDetail() {
                 <span className="text-muted-foreground text-sm">
                   Created {formatDate(quote.created_at)}
                 </span>
+                {quote.status === "accepted" && (
+                  <span className="stamp" aria-label="Done proper">
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    Done proper
+                  </span>
+                )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {quote.status === "draft" && (
-                  <Button
-                    size="sm"
-                    onClick={() => updateStatus("sent")}
-                    disabled={!!actionLoading}
-                  >
-                    {actionLoading === "sent" ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Send className="w-4 h-4 mr-1" />
-                    )}
-                    Mark as Sent
-                  </Button>
+                  <Link to={`/quotes/${quote.id}/sent`}>
+                    <Button size="sm">
+                      <Link2 className="w-4 h-4 mr-1" />
+                      Get a link to share
+                    </Button>
+                  </Link>
+                )}
+                {(quote.status === "sent" || quote.status === "viewed") && (
+                  <Link to={`/quotes/${quote.id}/sent`}>
+                    <Button size="sm" variant="outline">
+                      <Link2 className="w-4 h-4 mr-1" />
+                      Customer link
+                    </Button>
+                  </Link>
                 )}
                 {quote.status === "sent" && (
                   <>

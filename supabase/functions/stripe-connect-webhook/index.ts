@@ -4,6 +4,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { escapeHtml, getEmailConfig } from "../_shared/email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,6 +44,16 @@ async function notifyTradeOfBookingPayment(
     .maybeSingle();
   if (!quote || !company?.email) return;
 
+  // The sender address comes from secrets only; stop here with a clear error
+  // if it is missing. The payment itself is already recorded.
+  let fromEmail: string;
+  try {
+    fromEmail = getEmailConfig(["FROM_EMAIL"]).fromEmail;
+  } catch (e) {
+    console.error("[CONNECT-WH] " + (e as Error).message + " Booking payment email not sent.");
+    return;
+  }
+
   const amount = Number(payment.amount);
   const total = Number(quote.total);
   const remainder = Math.max(total - amount, 0);
@@ -55,13 +66,13 @@ async function notifyTradeOfBookingPayment(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "QuoteReady <quotes@quoteready.uk>",
+        from: `QuoteProper <${fromEmail}>`,
         to: [company.email],
-        subject: `Booking payment received — ${quote.reference}`,
+        subject: `Booking payment received — ${String(quote.reference).replace(/[\r\n]+/g, " ")}`,
         html: `
           <h2>Booking payment received</h2>
-          <p><strong>${quote.customer_name}</strong> accepted your quote
-          ${quote.reference} for <strong>${gbp(total)}</strong> and paid
+          <p><strong>${escapeHtml(quote.customer_name)}</strong> accepted your quote
+          ${escapeHtml(quote.reference)} for <strong>${gbp(total)}</strong> and paid
           <strong>${gbp(amount)}</strong>.</p>
           <p>Balance of <strong>${gbp(remainder)}</strong> due on completion.</p>
         `,

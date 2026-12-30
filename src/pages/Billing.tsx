@@ -10,7 +10,6 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { UsageDisplay } from "@/components/UsageDisplay";
 import { PLANS, getPlanInfo, STRIPE_PRICES } from "@/config/plans";
-import BrandLogo from "@/components/BrandLogo";
 import { 
   ArrowLeft, 
   Loader2, 
@@ -117,12 +116,12 @@ export default function Billing() {
       {/* Header */}
       <header className="border-b border-border sticky top-0 bg-background/95 backdrop-blur z-10">
         <div className="container flex items-center h-14 gap-4">
-          <Link to="/dashboard" className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
+          <Link to="/settings" className="flex items-center gap-2 text-muted-foreground hover:text-foreground">
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Back</span>
           </Link>
           <div className="h-6 w-px bg-border" />
-          <BrandLogo size="sm" />
+          <h1 className="font-semibold">Billing</h1>
           <div className="flex-1" />
         </div>
       </header>

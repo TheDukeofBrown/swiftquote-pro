@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createHash } from "https://deno.land/std@0.208.0/crypto/mod.ts";
+import { escapeHtml, getEmailConfig } from "../_shared/email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -86,6 +86,87 @@ async function logQuoteEvent(
     console.log(`Logged quote event: ${eventType} for quote ${quoteId}`);
   } catch (err) {
     console.error("Failed to log quote event:", err);
+  }
+}
+
+const gbp = (n: number) =>
+  new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(Number(n) || 0);
+
+/**
+ * Tell the business their customer answered. Called once, straight after the
+ * quote's status changes. Never throws: a failed email must not undo the
+ * customer's answer.
+ */
+async function notifyCompanyOfAnswer(
+  supabase: ReturnType<typeof createClient>,
+  quoteId: string,
+  answer: "accepted" | "declined"
+) {
+  let companyId: string | null = null;
+  try {
+    const { data: quote } = await supabase
+      .from("quotes")
+      .select("id, reference, customer_name, total, company_id")
+      .eq("id", quoteId)
+      .maybeSingle();
+    if (!quote) return;
+    companyId = quote.company_id;
+
+    const { data: company } = await supabase
+      .from("companies")
+      .select("business_name, email")
+      .eq("id", quote.company_id)
+      .maybeSingle();
+    if (!company?.email) {
+      await logQuoteEvent(supabase, quote.company_id, quoteId, "owner_notify_failed", {
+        answer,
+        error: "Company has no email address",
+      });
+      return;
+    }
+
+    const { frontendUrl, fromEmail } = getEmailConfig();
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    if (!resendKey) throw new Error("RESEND_API_KEY is missing from the project secrets.");
+
+    const customer = escapeHtml(quote.customer_name);
+    const reference = escapeHtml(quote.reference);
+    const link = escapeHtml(`${frontendUrl}/quotes/${quote.id}`);
+    const subject = `${String(quote.customer_name).replace(/[\r\n]+/g, " ")} ${answer} quote ${quote.reference}`;
+
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: `QuoteProper <${fromEmail}>`,
+        to: [company.email],
+        subject,
+        html: `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #131418; max-width: 560px; margin: 0 auto; padding: 20px;">
+            <h2 style="margin: 0 0 12px 0;">Quote ${answer}</h2>
+            <p style="margin: 0 0 12px 0;"><strong>${customer}</strong> has ${answer} your quote
+            <strong>${reference}</strong> for <strong>${escapeHtml(gbp(quote.total))}</strong>.</p>
+            <p style="margin: 0 0 20px 0;"><a href="${link}" style="color: #131418;">Open the quote</a></p>
+            <p style="color: #6C6F77; font-size: 12px; margin: 0;">Sent with QuoteProper</p>
+          </div>
+        `,
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`Email provider answered ${response.status}: ${detail.slice(0, 300)}`);
+    }
+    await logQuoteEvent(supabase, quote.company_id, quoteId, "owner_notified", {
+      answer,
+      to_email: company.email,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    console.error("Owner notification failed:", message);
+    if (companyId) {
+      await logQuoteEvent(supabase, companyId, quoteId, "owner_notify_failed", { answer, error: message });
+    }
   }
 }
 
@@ -317,15 +398,26 @@ Deno.serve(async (req) => {
         ? { status: "accepted", accepted_at: new Date().toISOString() }
         : { status: "declined", declined_at: new Date().toISOString() };
 
-      const { error: updateError } = await supabase
+      // Only one request can move the quote out of its unanswered state, so
+      // the business is told once even if the button is pressed twice.
+      const { data: updatedRows, error: updateError } = await supabase
         .from("quotes")
         .update(updateData)
-        .eq("id", quoteId);
+        .eq("id", quoteId)
+        .not("status", "in", "(accepted,declined)")
+        .select("id");
 
       if (updateError) {
         return new Response(
           JSON.stringify({ error: "Failed to update quote" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (!updatedRows || updatedRows.length === 0) {
+        return new Response(
+          JSON.stringify({ error: "This quote has already been answered" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
@@ -335,6 +427,8 @@ Deno.serve(async (req) => {
         timestamp: new Date().toISOString(),
         ip_hash: ipHash.substring(0, 8),
       });
+
+      await notifyCompanyOfAnswer(supabase, quoteId, eventType);
 
       return new Response(
         JSON.stringify({ success: true, status: action === "accept" ? "accepted" : "declined" }),

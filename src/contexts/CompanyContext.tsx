@@ -8,6 +8,8 @@ type Company = Database["public"]["Tables"]["companies"]["Row"];
 interface CompanyContextType {
   company: Company | null;
   loading: boolean;
+  /** True when the lookup itself failed. Not the same as "has no company". */
+  error: boolean;
   refetch: () => Promise<void>;
 }
 
@@ -19,24 +21,40 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   // The user id whose company lookup has settled. Until it matches the
   // current user, the lookup is still pending.
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   const fetchCompany = async () => {
     if (!user) {
       setCompany(null);
       setLoadedFor(null);
+      setError(false);
       return;
     }
 
-    const { data, error } = await supabase
-      .from("companies")
-      .select("*")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (error) {
-      console.error("Error fetching company:", error);
+    let data: Company | null = null;
+    let failed = false;
+    try {
+      const result = await supabase
+        .from("companies")
+        .select("*")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      data = result.data ?? null;
+      failed = !!result.error;
+      if (result.error) console.error("Error fetching company:", result.error);
+    } catch (err) {
+      failed = true;
+      console.error("Error fetching company:", err);
     }
-    setCompany(data ?? null);
+
+    // A failed lookup must never look like "this user has no company",
+    // or they'd be sent through onboarding again.
+    if (failed) {
+      setError(true);
+    } else {
+      setError(false);
+      setCompany(data);
+    }
     setLoadedFor(user.id);
   };
 
@@ -50,7 +68,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   const loading = user ? loadedFor !== user.id : false;
 
   return (
-    <CompanyContext.Provider value={{ company, loading, refetch: fetchCompany }}>
+    <CompanyContext.Provider value={{ company, loading, error: user ? error : false, refetch: fetchCompany }}>
       {children}
     </CompanyContext.Provider>
   );

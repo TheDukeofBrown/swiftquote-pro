@@ -79,20 +79,20 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+    <div className="dark min-h-screen flex items-center justify-center bg-background text-foreground p-4">
       <div className="w-full max-w-md animate-fade-in">
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2 mb-4">
-            <BrandLogo size="lg" />
+            <BrandLogo size="lg" tone="dark" />
           </Link>
-          <p className="text-muted-foreground">{brand.tagline}</p>
+          <p className="text-muted-foreground">{platformBrand.tagline}</p>
         </div>
 
         <Card>
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl text-center">Welcome to {platformBrand.name}</CardTitle>
             <CardDescription className="text-center">
-              Create your {platformBrand.name} account or sign in
+              Sign in, or create your {platformBrand.name} account
             </CardDescription>
           </CardHeader>
           <CardContent>

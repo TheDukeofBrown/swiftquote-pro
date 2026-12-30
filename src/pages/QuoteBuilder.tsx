@@ -708,7 +708,7 @@ export default function QuoteBuilder() {
         </Card>
 
         {/* Quick Send Button - Mobile */}
-        <div className="sm:hidden fixed bottom-0 left-0 right-0 p-4 bg-card border-t border-border">
+        <div className="sm:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-20 p-3 bg-card border-t border-border">
           <Button
             size="lg"
             className="w-full"

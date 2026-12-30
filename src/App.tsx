@@ -8,6 +8,7 @@ import { CompanyProvider } from "@/contexts/CompanyContext";
 import { BrandProvider } from "@/contexts/BrandContext";
 import { SubscriptionProvider } from "@/contexts/SubscriptionContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import AppLayout from "@/components/AppLayout";
 import AdminProtectedRoute from "@/components/AdminProtectedRoute";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -19,6 +20,8 @@ import QuoteDetail from "./pages/QuoteDetail";
 import QuoteSent from "./pages/QuoteSent";
 import Settings from "./pages/Settings";
 import Billing from "./pages/Billing";
+import Customers from "./pages/Customers";
+import PriceList from "./pages/PriceList";
 import QuoteView from "./pages/QuoteView";
 import PlumbersLanding from "./pages/PlumbersLanding";
 import ElectriciansLanding from "./pages/ElectriciansLanding";
@@ -60,70 +63,25 @@ const App = () => (
                       </ProtectedRoute>
                     }
                   />
+                  {/* Signed-in working screens share one menu */}
                   <Route
-                    path="/dashboard"
                     element={
                       <ProtectedRoute requireCompany>
-                        <Dashboard />
+                        <AppLayout />
                       </ProtectedRoute>
                     }
-                  />
-                  <Route
-                    path="/quotes"
-                    element={
-                      <ProtectedRoute requireCompany>
-                        <QuotesList />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/quotes/new"
-                    element={
-                      <ProtectedRoute requireCompany>
-                        <QuoteBuilder />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/quotes/:id"
-                    element={
-                      <ProtectedRoute requireCompany>
-                        <QuoteDetail />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/quotes/:id/sent"
-                    element={
-                      <ProtectedRoute requireCompany>
-                        <QuoteSent />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/quotes/:id/edit"
-                    element={
-                      <ProtectedRoute requireCompany>
-                        <QuoteBuilder />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/settings"
-                    element={
-                      <ProtectedRoute requireCompany>
-                        <Settings />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/billing"
-                    element={
-                      <ProtectedRoute requireCompany>
-                        <Billing />
-                      </ProtectedRoute>
-                    }
-                  />
+                  >
+                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/quotes" element={<QuotesList />} />
+                    <Route path="/quotes/new" element={<QuoteBuilder />} />
+                    <Route path="/quotes/:id" element={<QuoteDetail />} />
+                    <Route path="/quotes/:id/sent" element={<QuoteSent />} />
+                    <Route path="/quotes/:id/edit" element={<QuoteBuilder />} />
+                    <Route path="/customers" element={<Customers />} />
+                    <Route path="/price-list" element={<PriceList />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/billing" element={<Billing />} />
+                  </Route>
                   {/* Public quote view - no auth required */}
                   <Route path="/q/:quoteId" element={<QuoteView />} />
                   

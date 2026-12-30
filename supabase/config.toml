@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.send-quote]
 verify_jwt = false
+
+[functions.quote-share-link]
+verify_jwt = false

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useCompany } from "@/contexts/CompanyContext";
 import { supabase } from "@/integrations/supabase/client";
+import { customerLinkUrl, getShareLink } from "@/lib/quoteDelivery";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -129,9 +130,13 @@ export function DevTestHarness() {
         addResult("Email Send (Test)", true, `Email sent to ${company.email}`);
       }
 
-      // Step 4: Test customer view URL
-      const customerUrl = `${window.location.origin}/q/${testQuoteId}`;
-      addResult("Customer View URL", true, customerUrl);
+      // Step 4: Customer link (uses the quote's newest working link, not its id)
+      const link = await getShareLink(testQuoteId);
+      if (link.token) {
+        addResult("Customer View URL", true, customerLinkUrl(link.token));
+      } else {
+        addResult("Customer View URL", false, "This quote has no customer link yet");
+      }
 
       toast({
         title: "Test complete",
@@ -145,14 +150,31 @@ export function DevTestHarness() {
     }
   };
 
-  const openCustomerView = () => {
-    if (!testQuoteId) return;
-    window.open(`/q/${testQuoteId}`, "_blank");
+  // Customer links are built from the quote's link token, never its id.
+  const getCustomerUrl = async () => {
+    if (!testQuoteId) return null;
+    try {
+      const link = await getShareLink(testQuoteId);
+      if (link.token) return customerLinkUrl(link.token);
+      toast({ title: "No customer link yet", description: "Send the quote or get a share link first." });
+    } catch (error) {
+      toast({
+        title: "Couldn't get the link",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive",
+      });
+    }
+    return null;
+  };
+
+  const openCustomerView = async () => {
+    const url = await getCustomerUrl();
+    if (url) window.open(url, "_blank");
   };
 
   const copyCustomerLink = async () => {
-    if (!testQuoteId) return;
-    const url = `${window.location.origin}/q/${testQuoteId}`;
+    const url = await getCustomerUrl();
+    if (!url) return;
     await navigator.clipboard.writeText(url);
     toast({
       title: "Link copied",
@@ -161,7 +183,7 @@ export function DevTestHarness() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50">
+    <div className="fixed bottom-20 md:bottom-4 right-4 z-50">
       <Collapsible open={isOpen} onOpenChange={setIsOpen}>
         <CollapsibleTrigger asChild>
           <Button

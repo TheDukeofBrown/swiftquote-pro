@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@4.0.0";
 import { jsPDF } from "https://esm.sh/jspdf@2.5.1";
+import { escapeHtml, getEmailConfig, MissingConfigError, safeSenderName } from "../_shared/email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -172,6 +173,22 @@ Deno.serve(async (req) => {
 
     console.log(`Processing send-quote for ${quoteId}, testMode: ${testMode}`);
 
+    // The web address and sender address come from secrets only. Stop before
+    // anything is generated or sent if either is missing.
+    let emailConfig: { frontendUrl: string; fromEmail: string };
+    try {
+      emailConfig = getEmailConfig();
+    } catch (configError) {
+      const message = configError instanceof MissingConfigError
+        ? configError.message
+        : "Email is not set up.";
+      console.error(message);
+      return new Response(JSON.stringify({ error: message, code: "CONFIG_MISSING" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Fetch quote
     const { data: quote, error: quoteError } = await supabase
       .from("quotes")
@@ -313,18 +330,19 @@ Deno.serve(async (req) => {
     }
 
     // Build customer view URL with token
-    const baseUrl = Deno.env.get("FRONTEND_URL") || "https://quoteready.uk";
-    const customerViewUrl = `${baseUrl}/q/${tokenData.token}`;
-    const brandName = tradeNames[company.trade] || "QuoteSorted";
+    const customerViewUrl = `${emailConfig.frontendUrl}/q/${tokenData.token}`;
     const emailSubject = `Quote ${quote.reference} from ${company.business_name}`;
 
     // Send email
     console.log(`Sending email to ${recipientEmail}...`);
     const emailResult = await resend.emails.send({
-      from: `${company.business_name} <quotes@quoteready.uk>`,
+      // The customer sees the tradesperson's business as the sender,
+      // and their reply goes to the business, not to us.
+      from: `${safeSenderName(company.business_name)} <${emailConfig.fromEmail}>`,
+      ...(company.email ? { replyTo: company.email } : {}),
       to: [recipientEmail],
       subject: emailSubject,
-      html: generateEmailHTML(quote, company, brandName, customerViewUrl, testMode),
+      html: generateEmailHTML(quote, company, customerViewUrl, testMode),
       attachments: [
         {
           filename: `${quote.reference}.pdf`,
@@ -443,12 +461,24 @@ Deno.serve(async (req) => {
 function generateEmailHTML(
   quote: Quote, 
   company: Company, 
-  brandName: string,
   customerViewUrl: string,
   testMode: boolean
 ): string {
   const formatCurrency = (amount: number) => 
     new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(amount);
+
+  // Everything typed by a person is escaped before it goes into the HTML.
+  const businessName = escapeHtml(company.business_name);
+  const customerName = escapeHtml(quote.customer_name);
+  const reference = escapeHtml(quote.reference);
+  const contactLine = [company.phone, company.email].filter(Boolean).map(escapeHtml).join(" • ");
+  const jobAddress = escapeHtml(quote.job_address);
+  const viewUrl = escapeHtml(customerViewUrl);
+  const questions = company.email
+    ? `Questions? Reply to this email${company.phone ? ` or call ${escapeHtml(company.phone)}` : ""}.`
+    : company.phone
+      ? `Questions? Call ${escapeHtml(company.phone)}.`
+      : "";
 
   return `
     <!DOCTYPE html>
@@ -456,21 +486,21 @@ function generateEmailHTML(
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Quote ${quote.reference}</title>
+      <title>Quote ${reference}</title>
     </head>
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 20px;">
       ${testMode ? '<div style="background: #fef3c7; border: 1px solid #f59e0b; padding: 12px; border-radius: 8px; margin-bottom: 20px; text-align: center;"><strong>🧪 TEST MODE</strong> - This is a test email sent to yourself</div>' : ''}
       
       <div style="text-align: center; margin-bottom: 30px;">
-        <h1 style="color: #0f172a; margin: 0 0 5px 0;">${company.business_name}</h1>
+        <h1 style="color: #0f172a; margin: 0 0 5px 0;">${businessName}</h1>
         <p style="color: #64748b; margin: 0; font-size: 14px;">
-          ${[company.phone, company.email].filter(Boolean).join(" • ")}
+          ${contactLine}
         </p>
       </div>
       
       <div style="background: #f8fafc; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
-        <p style="margin: 0 0 10px 0;">Hi ${quote.customer_name},</p>
-        <p style="margin: 0 0 20px 0;">Please find attached your quote <strong>${quote.reference}</strong>.</p>
+        <p style="margin: 0 0 10px 0;">Hi ${customerName},</p>
+        <p style="margin: 0 0 20px 0;">Please find attached your quote <strong>${reference}</strong>.</p>
         
         <div style="background: #fff; border-radius: 8px; padding: 20px; text-align: center;">
           <p style="color: #64748b; margin: 0 0 5px 0; font-size: 14px;">Quote Total</p>
@@ -482,7 +512,7 @@ function generateEmailHTML(
       </div>
       
       <div style="text-align: center; margin-bottom: 24px;">
-        <a href="${customerViewUrl}" 
+        <a href="${viewUrl}" 
            style="display: inline-block; background: #22c55e; color: white; padding: 16px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px;">
           ✓ View & Accept Quote
         </a>
@@ -494,18 +524,16 @@ function generateEmailHTML(
       ${quote.job_address ? `
         <div style="margin-bottom: 24px;">
           <p style="color: #64748b; font-size: 12px; margin: 0 0 5px 0;">Job Address</p>
-          <p style="margin: 0;">${quote.job_address}</p>
+          <p style="margin: 0;">${jobAddress}</p>
         </div>
       ` : ''}
       
       <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;">
       
-      <p style="color: #64748b; font-size: 14px; margin-bottom: 10px;">
-        Questions? Reply to this email or call ${company.phone || 'us'}.
-      </p>
+      ${questions ? `<p style="color: #64748b; font-size: 14px; margin-bottom: 10px;">${questions}</p>` : ''}
       
       <p style="color: #94a3b8; font-size: 12px; text-align: center; margin-top: 30px;">
-        ${brandName} — Powered by QuoteSorted
+        Sent with QuoteProper
       </p>
     </body>
     </html>
@@ -520,7 +548,7 @@ function generateQuotePDF(quote: Quote, company: Company, items: QuoteItem[], lo
   let y = margin;
 
   const brandColor = tradeColors[company.trade] || [100, 116, 139];
-  const brandName = tradeNames[company.trade] || "QuoteSorted";
+  const brandName = tradeNames[company.trade] || "QuoteProper";
 
   // Header
   doc.setFillColor(...brandColor);
@@ -711,7 +739,7 @@ function generateQuotePDF(quote: Quote, company: Company, items: QuoteItem[], lo
   const footerY = pageHeight - 12;
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
-  doc.text(`${brandName} — Powered by QuoteSorted`, pageWidth / 2, footerY, { align: "center" });
+  doc.text("Sent with QuoteProper", pageWidth / 2, footerY, { align: "center" });
 
   return doc;
 }
