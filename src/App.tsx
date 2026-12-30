@@ -26,6 +26,7 @@ import QuoteView from "./pages/QuoteView";
 import PlumbersLanding from "./pages/PlumbersLanding";
 import ElectriciansLanding from "./pages/ElectriciansLanding";
 import NotFound from "./pages/NotFound";
+import RouteMetadata from "@/components/RouteMetadata";
 
 // Admin pages
 import AdminOverview from "./pages/admin/AdminOverview";
@@ -46,6 +47,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <RouteMetadata />
         <AuthProvider>
           <CompanyProvider>
             <BrandProvider>

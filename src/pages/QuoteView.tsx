@@ -117,6 +117,13 @@ export default function QuoteView() {
     fetchQuote();
   }, [quoteId]);
 
+  useEffect(() => {
+    const businessName = quote?.company?.business_name || expiredCompanyName;
+    if (businessName) {
+      document.title = `Quote from ${businessName}`;
+    }
+  }, [quote, expiredCompanyName]);
+
   const fetchQuote = async () => {
     if (!quoteId) return;
     try {
