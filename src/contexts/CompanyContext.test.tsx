@@ -24,8 +24,14 @@ let setUser: (u: { id: string } | null) => void;
 
 // Holds the auth state above the provider so the provider sees the new user
 // on the same render it is set.
-function AuthHarness({ children }: { children: ReactNode }) {
-  const [u, setU] = useState<{ id: string } | null>(null);
+function AuthHarness({
+  children,
+  initialUser = null,
+}: {
+  children: ReactNode;
+  initialUser?: { id: string } | null;
+}) {
+  const [u, setU] = useState<{ id: string } | null>(initialUser);
   setUser = setU;
   h.authState.user = u;
   return <CompanyProvider>{children}</CompanyProvider>;
@@ -98,7 +104,7 @@ describe("CompanyContext", () => {
 
     render(
       <MemoryRouter initialEntries={["/dashboard"]}>
-        <AuthHarness>
+        <AuthHarness initialUser={{ id: "u1" }}>
           <Routes>
             <Route
               path="/dashboard"
@@ -113,10 +119,6 @@ describe("CompanyContext", () => {
         </AuthHarness>
       </MemoryRouter>
     );
-
-    await act(async () => {
-      setUser({ id: "u1" });
-    });
 
     expect(await screen.findByText("We couldn't load your account.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
@@ -130,7 +132,7 @@ describe("CompanyContext", () => {
 
     render(
       <MemoryRouter initialEntries={["/dashboard"]}>
-        <AuthHarness>
+        <AuthHarness initialUser={{ id: "u1" }}>
           <Routes>
             <Route
               path="/dashboard"
@@ -145,10 +147,6 @@ describe("CompanyContext", () => {
         </AuthHarness>
       </MemoryRouter>
     );
-
-    await act(async () => {
-      setUser({ id: "u1" });
-    });
 
     expect(await screen.findByText("ONBOARDING")).toBeInTheDocument();
   });

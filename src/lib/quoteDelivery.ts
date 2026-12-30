@@ -1,24 +1,37 @@
 import { supabase } from "@/integrations/supabase/client";
 
-async function readFunctionError(error: unknown, fallback: string): Promise<string> {
-  // supabase-js hides the function's own message behind a generic one;
-  // the real body is on error.context.
-  const context = (error as { context?: Response })?.context;
-  if (context && typeof context.json === "function") {
-    try {
-      const body = await context.json();
-      if (typeof body?.error === "string") return body.error;
-    } catch {
-      // fall through
-    }
+// Calls one of our backend functions as the signed-in user, the same way the
+// quote builder does, and surfaces the function's own error message.
+async function callFunction<T>(name: string, body: unknown, fallback: string): Promise<T> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) throw new Error("You're signed out. Sign in and try again.");
+
+  let response: Response;
+  try {
+    response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${name}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error(fallback);
   }
-  return fallback;
+
+  const result = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(typeof result?.error === "string" ? result.error : fallback);
+  }
+  return result as T;
 }
 
 /** Email the quote to the customer. Only the server marks it as sent. */
 export async function sendQuoteEmail(quoteId: string): Promise<void> {
-  const { error } = await supabase.functions.invoke("send-quote", { body: { quoteId } });
-  if (error) throw new Error(await readFunctionError(error, "The quote email didn't send."));
+  await callFunction("send-quote", { quoteId }, "The quote email didn't send.");
 }
 
 export interface ShareLink {
@@ -32,10 +45,11 @@ export interface ShareLink {
  * server makes one if needed, which marks a draft as sent.
  */
 export async function getShareLink(quoteId: string, create = false): Promise<ShareLink> {
-  const { data, error } = await supabase.functions.invoke("quote-share-link", {
-    body: { quoteId, create },
-  });
-  if (error) throw new Error(await readFunctionError(error, "Couldn't get the share link."));
+  const data = await callFunction<{ token?: string | null; status?: string }>(
+    "quote-share-link",
+    { quoteId, create },
+    "Couldn't get the share link."
+  );
   return { token: data?.token ?? null, status: data?.status ?? "draft" };
 }
 

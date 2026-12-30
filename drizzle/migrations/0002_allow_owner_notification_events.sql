@@ -1,0 +1,2 @@
+ALTER TABLE public.quote_events DROP CONSTRAINT quote_events_event_type_check;
+ALTER TABLE public.quote_events ADD CONSTRAINT quote_events_event_type_check CHECK (event_type = ANY (ARRAY['created'::text, 'pdf_generated'::text, 'email_sent'::text, 'email_failed'::text, 'viewed'::text, 'accepted'::text, 'declined'::text, 'status_changed'::text, 'owner_notified'::text, 'owner_notify_failed'::text, 'payment_received'::text]));

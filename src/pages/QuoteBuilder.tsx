@@ -645,7 +645,7 @@ export default function QuoteBuilder() {
                 )}
                 {item.is_uplift && (
                   <div className="sm:col-span-6 flex items-end">
-                    <div className="h-9 px-3 flex items-center bg-purple-100 text-purple-800 rounded-md font-medium text-sm">
+                    <div className="h-9 px-3 flex items-center bg-secondary text-secondary-foreground rounded-md font-medium text-sm">
                       +{item.uplift_percent}% on subtotal = {formatCurrency(subtotal * (item.uplift_percent || 0) / 100)}
                     </div>
                   </div>
@@ -688,7 +688,7 @@ export default function QuoteBuilder() {
                 <span>{formatCurrency(subtotal)}</span>
               </div>
               {upliftAmount > 0 && (
-                <div className="flex justify-between text-sm text-purple-700">
+                <div className="flex justify-between text-sm text-muted-foreground">
                   <span>Uplift</span>
                   <span>+{formatCurrency(upliftAmount)}</span>
                 </div>

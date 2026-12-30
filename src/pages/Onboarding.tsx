@@ -184,7 +184,7 @@ export default function Onboarding() {
       await refetch();
       toast({
         title: "Setup complete!",
-        description: `Welcome to ${selectedBrand?.name || "SwiftQuote"}. Let's create your first quote.`,
+        description: `Welcome to ${selectedBrand?.name || "QuoteProper"}. Let's create your first quote.`,
       });
       navigate("/dashboard");
     } catch (err: any) {
@@ -242,7 +242,7 @@ export default function Onboarding() {
           <Card className="animate-slide-up">
             <CardHeader>
               <CardTitle>Select Your Trade</CardTitle>
-              <CardDescription>Choose your trade to get your branded SwiftQuote experience</CardDescription>
+              <CardDescription>Choose your trade to start with the right example prices</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-3">

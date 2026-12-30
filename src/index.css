@@ -10,14 +10,14 @@
   :root,
   .light {
     /* Fixed brand colours (the same in every theme) */
-    --brand-yellow: 50 100% 50%;       /* #FFD400 */
-    --brand-yellow-dark: 50 100% 44%;  /* #E0B900 */
-    --brand-ink: 228 12% 8%;           /* #131418 */
-    --brand-panel: 223 11% 12%;        /* #1B1D22 */
-    --brand-line: 218 10% 23%;         /* #34383F */
-    --brand-paper: 47 27% 94%;         /* #F3F1EA */
-    --brand-green: 152 72% 43%;        /* #1FBE74 — accepted only */
-    --brand-orange: 16 100% 56%;       /* #FF5A1F — alerts only */
+    --brand-yellow: 49.9 100% 50%;       /* #FFD400 */
+    --brand-yellow-dark: 49.6 100% 43.9%;  /* #E0B900 */
+    --brand-ink: 228 11.6% 8.4%;           /* #131418 */
+    --brand-panel: 222.9 11.5% 12%;        /* #1B1D22 */
+    --brand-line: 218.2 9.6% 22.5%;         /* #34383F */
+    --brand-paper: 46.7 27.3% 93.5%;         /* #F3F1EA */
+    --brand-green: 152.1 71.9% 43.3%;        /* #1FBE74 — accepted only */
+    --brand-orange: 15.8 100% 56.1%;       /* #FF5A1F — alerts only */
 
     /* Light theme: working screens. Light background, white cards. */
     --background: var(--brand-paper);

@@ -200,16 +200,6 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      {/* Header */}
-      <header className="bg-card border-b border-border sticky top-0 z-10">
-        <div className="container flex items-center justify-between h-14">
-          <h1 className="font-semibold">Dashboard</h1>
-          <span className="text-sm text-muted-foreground truncate max-w-[60%]">
-            {company?.business_name}
-          </span>
-        </div>
-      </header>
-
       <main className="container py-6 space-y-6">
         {/* Trial Banner */}
         {isTrialing && trialDaysRemaining > 0 && trialDaysRemaining <= 7 && (
@@ -383,7 +373,7 @@ export default function Dashboard() {
                       to={`/quotes/${quote.id}`}
                       className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
                         isAccepted 
-                          ? "border-green-300 bg-green-50/50 hover:bg-green-50 dark:bg-green-950/20 dark:border-green-800" 
+                          ? "border-success bg-success/10 hover:bg-success/15" 
                           : "border-border hover:bg-muted/50"
                       }`}
                     >
@@ -398,7 +388,7 @@ export default function Dashboard() {
                           <p className="font-medium truncate flex items-center gap-2">
                             {quote.customer_name}
                             {isAccepted && (
-                              <Sparkles className="w-4 h-4 text-green-600 animate-pulse" />
+                              <Sparkles className="w-4 h-4 text-success animate-pulse" />
                             )}
                           </p>
                           <p className="text-sm text-muted-foreground">
@@ -407,7 +397,7 @@ export default function Dashboard() {
                         </div>
                       </div>
                       <div className="text-right flex-shrink-0 ml-4">
-                        <p className={`font-semibold ${isAccepted ? "text-green-700 dark:text-green-400" : ""}`}>
+                        <p className={`font-semibold ${isAccepted ? "text-success" : ""}`}>
                           {formatCurrency(Number(quote.total))}
                         </p>
                         <Badge variant="outline" className={`${config.class} sm:hidden`}>

@@ -75,7 +75,7 @@ async function logQuoteEvent(
   payload: Record<string, unknown> = {}
 ) {
   try {
-    await supabase
+    const { error } = await supabase
       .from("quote_events")
       .insert({
         company_id: companyId,
@@ -83,7 +83,11 @@ async function logQuoteEvent(
         event_type: eventType,
         payload,
       });
-    console.log(`Logged quote event: ${eventType} for quote ${quoteId}`);
+    if (error) {
+      console.error(`Failed to log quote event ${eventType}:`, error.message);
+    } else {
+      console.log(`Logged quote event: ${eventType} for quote ${quoteId}`);
+    }
   } catch (err) {
     console.error("Failed to log quote event:", err);
   }

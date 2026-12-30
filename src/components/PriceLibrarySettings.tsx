@@ -48,10 +48,10 @@ const unitLabels: Record<PriceItemUnit, string> = {
 
 const getTypeColor = (type: PriceItemType) => {
   const colors: Record<PriceItemType, string> = {
-    labour: "bg-blue-100 text-blue-800",
-    material: "bg-amber-100 text-amber-800",
-    service: "bg-green-100 text-green-800",
-    uplift: "bg-purple-100 text-purple-800",
+    labour: "bg-secondary text-secondary-foreground",
+    material: "bg-secondary text-secondary-foreground",
+    service: "bg-secondary text-secondary-foreground",
+    uplift: "bg-secondary text-secondary-foreground",
   };
   return colors[type];
 };

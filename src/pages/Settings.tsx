@@ -517,7 +517,7 @@ export default function Settings() {
                 </div>
                 
                 <p className="text-center text-sm text-muted-foreground mt-6">
-                  Stripe integration coming soon. Contact us at support@quotetrack.co.uk to upgrade.
+                  To change your plan, call Wayne on 07346 822659.
                 </p>
               </CardContent>
             </Card>

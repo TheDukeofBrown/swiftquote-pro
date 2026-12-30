@@ -159,14 +159,14 @@ export function PaymentScheduleSection({
           <button
             type="button"
             onClick={applyBookingFromNudge}
-            className="w-full text-left rounded-md border border-amber-300/60 bg-amber-50 dark:bg-amber-950/20 px-3 py-2 flex items-center gap-2 hover:bg-amber-100/70 dark:hover:bg-amber-950/40 transition"
+            className="w-full text-left rounded-md border border-primary bg-primary/15 px-3 py-2 flex items-center gap-2 hover:bg-primary/25 transition"
           >
-            <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
-            <span className="text-xs text-amber-900 dark:text-amber-200 flex-1">
+            <Lightbulb className="w-4 h-4 text-foreground shrink-0" />
+            <span className="text-xs text-foreground flex-1">
               This job has <strong>{fmt(materialsTotal)}</strong> in materials — a
               booking payment is recommended.
             </span>
-            <span className="text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap">
+            <span className="text-xs font-semibold text-foreground whitespace-nowrap">
               Apply 25% →
             </span>
           </button>
@@ -294,8 +294,8 @@ export function PaymentScheduleSection({
               <div
                 className={`text-sm flex items-center gap-1 ${
                   Math.abs(stagedTotalPercent - 100) < 0.01
-                    ? "text-green-700"
-                    : "text-amber-700"
+                    ? "text-success"
+                    : "text-warning"
                 }`}
               >
                 {Math.abs(stagedTotalPercent - 100) < 0.01 ? (
