@@ -46,6 +46,6 @@ export default function Practice(){
  return ()=>robots.remove()},[personal]);
  return <main style={{background:"#f4f4f0",minHeight:"100vh",color:"#16171b"}}>
  <header style={{background:"#131418",padding:"18px 20px",color:"white",fontWeight:800,fontSize:22}}><a href="/" referrerPolicy="no-referrer">Quote<span style={{color:"#ffd400"}}>Proper</span></a></header>
- <div className="mx-auto max-w-2xl px-3 py-6">{personal?<PrivateDemo/>:<PublicDemo/>}</div>
+ <div className="mx-auto max-w-4xl px-3 py-6">{personal?<PrivateDemo/>:<PublicDemo/>}</div>
  </main>
 }
