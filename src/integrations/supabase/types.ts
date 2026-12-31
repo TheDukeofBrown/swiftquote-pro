@@ -83,13 +83,11 @@ export type Database = {
           logo_url: string | null
           materials_threshold: number
           phone: string | null
-          review_url: string | null
           stripe_account_id: string | null
           stripe_connect_status: Database["public"]["Enums"]["stripe_connect_status"]
           trade: Database["public"]["Enums"]["trade_type"]
           updated_at: string
           user_id: string
-          vat_number: string | null
           vat_rate: number | null
           vat_registered: boolean | null
         }
@@ -106,13 +104,11 @@ export type Database = {
           logo_url?: string | null
           materials_threshold?: number
           phone?: string | null
-          review_url?: string | null
           stripe_account_id?: string | null
           stripe_connect_status?: Database["public"]["Enums"]["stripe_connect_status"]
           trade: Database["public"]["Enums"]["trade_type"]
           updated_at?: string
           user_id: string
-          vat_number?: string | null
           vat_rate?: number | null
           vat_registered?: boolean | null
         }
@@ -128,13 +124,11 @@ export type Database = {
           logo_url?: string | null
           materials_threshold?: number
           phone?: string | null
-          review_url?: string | null
           stripe_account_id?: string | null
           stripe_connect_status?: Database["public"]["Enums"]["stripe_connect_status"]
           trade?: Database["public"]["Enums"]["trade_type"]
           updated_at?: string
           user_id?: string
-          vat_number?: string | null
           vat_rate?: number | null
           vat_registered?: boolean | null
         }
@@ -262,242 +256,6 @@ export type Database = {
             foreignKeyName: "email_events_quote_id_fkey"
             columns: ["quote_id"]
             isOneToOne: false
-            referencedRelation: "quotes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      invoice_counters: {
-        Row: {
-          company_id: string
-          last_number: number
-        }
-        ComputedFields: never
-        Insert: {
-          company_id: string
-          last_number?: number
-        }
-        Update: {
-          company_id?: string
-          last_number?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "invoice_counters_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: true
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      invoice_items: {
-        Row: {
-          description: string
-          id: string
-          invoice_id: string
-          line_total: number
-          quantity: number
-          sort_order: number
-          unit_price: number
-        }
-        ComputedFields: never
-        Insert: {
-          description: string
-          id?: string
-          invoice_id: string
-          line_total: number
-          quantity: number
-          sort_order?: number
-          unit_price: number
-        }
-        Update: {
-          description?: string
-          id?: string
-          invoice_id?: string
-          line_total?: number
-          quantity?: number
-          sort_order?: number
-          unit_price?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "invoice_items_invoice_id_fkey"
-            columns: ["invoice_id"]
-            isOneToOne: false
-            referencedRelation: "invoices"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      invoices: {
-        Row: {
-          amount_paid: number
-          balance: number
-          bank_account_number: string | null
-          bank_sort_code: string | null
-          business_address: string | null
-          business_email: string | null
-          business_name: string | null
-          business_phone: string | null
-          cancelled_at: string | null
-          company_id: string
-          created_at: string
-          customer_address: string | null
-          customer_email: string | null
-          customer_name: string
-          due_date: string
-          id: string
-          invoice_number: number | null
-          issue_date: string | null
-          job_address: string | null
-          notes: string | null
-          paid_at: string | null
-          quote_id: string
-          reference: string | null
-          sent_at: string | null
-          status: Database["public"]["Enums"]["invoice_status"]
-          subtotal: number
-          supply_date: string
-          total: number
-          updated_at: string
-          vat_amount: number
-          vat_number: string | null
-          vat_rate: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          amount_paid?: number
-          balance: number
-          bank_account_number?: string | null
-          bank_sort_code?: string | null
-          business_address?: string | null
-          business_email?: string | null
-          business_name?: string | null
-          business_phone?: string | null
-          cancelled_at?: string | null
-          company_id: string
-          created_at?: string
-          customer_address?: string | null
-          customer_email?: string | null
-          customer_name: string
-          due_date: string
-          id?: string
-          invoice_number?: number | null
-          issue_date?: string | null
-          job_address?: string | null
-          notes?: string | null
-          paid_at?: string | null
-          quote_id: string
-          reference?: string | null
-          sent_at?: string | null
-          status?: Database["public"]["Enums"]["invoice_status"]
-          subtotal: number
-          supply_date: string
-          total: number
-          updated_at?: string
-          vat_amount?: number
-          vat_number?: string | null
-          vat_rate?: number | null
-        }
-        Update: {
-          amount_paid?: number
-          balance?: number
-          bank_account_number?: string | null
-          bank_sort_code?: string | null
-          business_address?: string | null
-          business_email?: string | null
-          business_name?: string | null
-          business_phone?: string | null
-          cancelled_at?: string | null
-          company_id?: string
-          created_at?: string
-          customer_address?: string | null
-          customer_email?: string | null
-          customer_name?: string
-          due_date?: string
-          id?: string
-          invoice_number?: number | null
-          issue_date?: string | null
-          job_address?: string | null
-          notes?: string | null
-          paid_at?: string | null
-          quote_id?: string
-          reference?: string | null
-          sent_at?: string | null
-          status?: Database["public"]["Enums"]["invoice_status"]
-          subtotal?: number
-          supply_date?: string
-          total?: number
-          updated_at?: string
-          vat_amount?: number
-          vat_number?: string | null
-          vat_rate?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "invoices_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "invoices_quote_id_fkey"
-            columns: ["quote_id"]
-            isOneToOne: false
-            referencedRelation: "quotes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      jobs: {
-        Row: {
-          company_id: string
-          created_at: string
-          customer_phone: string | null
-          days: number
-          finished_at: string | null
-          last_chased_at: string | null
-          quote_id: string
-          start_date: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          company_id: string
-          created_at?: string
-          customer_phone?: string | null
-          days?: number
-          finished_at?: string | null
-          last_chased_at?: string | null
-          quote_id: string
-          start_date?: string | null
-          updated_at?: string
-        }
-        Update: {
-          company_id?: string
-          created_at?: string
-          customer_phone?: string | null
-          days?: number
-          finished_at?: string | null
-          last_chased_at?: string | null
-          quote_id?: string
-          start_date?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "jobs_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "jobs_quote_id_fkey"
-            columns: ["quote_id"]
-            isOneToOne: true
             referencedRelation: "quotes"
             referencedColumns: ["id"]
           },
@@ -1035,36 +793,7 @@ export type Database = {
       }
     }
     Views: {
-      job_board: {
-        Row: {
-          accepted_at: string | null
-          company_id: string | null
-          created_at: string | null
-          customer_email: string | null
-          customer_name: string | null
-          customer_phone: string | null
-          days: number | null
-          finished_at: string | null
-          invoice_balance: number | null
-          invoice_due_date: string | null
-          invoice_id: string | null
-          invoice_paid_at: string | null
-          invoice_reference: string | null
-          invoice_status: Database["public"]["Enums"]["invoice_status"] | null
-          job_address: string | null
-          last_chased_at: string | null
-          needs_chase: boolean | null
-          quote_id: string | null
-          quote_status: Database["public"]["Enums"]["quote_status"] | null
-          reference: string | null
-          sent_at: string | null
-          stage: string | null
-          start_date: string | null
-          title: string | null
-          total: number | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
       admin_can_modify: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -1187,25 +916,6 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
-      cancel_invoice: { Args: { p_invoice_id: string }; Returns: undefined }
-      issue_invoice: { Args: { p_invoice_id: string }; Returns: string }
-      make_invoice: { Args: { p_quote_id: string }; Returns: string }
-      money_summary: { Args: Record<PropertyKey, never>; Returns: Json }
-      set_invoice_paid: {
-        Args: { p_invoice_id: string; p_paid: boolean }
-        Returns: undefined
-      }
-      update_invoice_draft: {
-        Args: {
-          p_customer_address: string
-          p_customer_email: string
-          p_customer_name: string
-          p_due_date: string
-          p_invoice_id: string
-          p_notes: string
-        }
-        Returns: undefined
-      }
       can_modify_quotes: { Args: { _company_id: string }; Returns: boolean }
       company_access: { Args: { _company_id: string }; Returns: Json }
       company_has_full_access: {
@@ -1235,7 +945,6 @@ export type Database = {
     Enums: {
       admin_role: "super_admin" | "admin" | "support"
       booking_payment_type: "percent" | "fixed"
-      invoice_status: "draft" | "sent" | "paid" | "cancelled"
       payment_mode: "completion" | "booking" | "staged" | "account"
       price_item_type: "labour" | "material" | "service" | "uplift"
       price_item_unit: "each" | "hour" | "percent" | "metre" | "day"
@@ -1385,7 +1094,6 @@ export const Constants = {
     Enums: {
       admin_role: ["super_admin", "admin", "support"],
       booking_payment_type: ["percent", "fixed"],
-      invoice_status: ["draft", "sent", "paid", "cancelled"],
       payment_mode: ["completion", "booking", "staged", "account"],
       price_item_type: ["labour", "material", "service", "uplift"],
       price_item_unit: ["each", "hour", "percent", "metre", "day"],
