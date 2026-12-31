@@ -1,12 +1,27 @@
 // One-off set-up, super admin only: makes sure the QuoteProper product and its
 // two prices exist in whichever Stripe account QUOTEPROPER_STRIPE_KEY belongs to.
 // Safe to run again: it only creates what is missing.
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { getStripe, PRICE_LOOKUP_KEYS, StripeConfigError } from "../_shared/stripe.ts";
 import { adminClient } from "../_shared/billing.ts";
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+// The few Stripe fields this set-up script reads.
+type PriceRow = {
+  lookup_key: string | null;
+  unit_amount: number | null;
+  currency: string;
+  recurring?: { interval?: string | null } | null;
+  livemode: boolean;
+  product: string | { id: string };
+};
+type ProductRow = { id: string; metadata?: Record<string, string> | null };
 
 const PRICES = [
   { key: PRICE_LOOKUP_KEYS.monthly, amount: 2900, interval: "month" as const },
@@ -32,14 +47,14 @@ Deno.serve(async (req) => {
 
     const stripe = getStripe();
     const found = await stripe.prices.list({ lookup_keys: PRICES.map((p) => p.key), active: true, limit: 10 });
-    const byKey = new Map(found.data.map((p) => [p.lookup_key, p]));
+    const byKey = new Map<string, PriceRow>(found.data.map((p: PriceRow) => [p.lookup_key ?? "", p]));
 
     let productId =
       (found.data[0] && (typeof found.data[0].product === "string" ? found.data[0].product : found.data[0].product.id)) ||
       null;
     if (!productId) {
       const products = await stripe.products.list({ active: true, limit: 100 });
-      productId = products.data.find((p) => p.metadata?.app === "quoteproper")?.id ?? null;
+      productId = products.data.find((p: ProductRow) => p.metadata?.app === "quoteproper")?.id ?? null;
     }
     const created: string[] = [];
     if (!productId) {
@@ -54,15 +69,15 @@ Deno.serve(async (req) => {
 
     const result: Record<string, unknown> = {};
     for (const p of PRICES) {
-      let price = byKey.get(p.key);
+      let price: PriceRow | undefined = byKey.get(p.key);
       if (!price) {
-        price = await stripe.prices.create({
+        price = (await stripe.prices.create({
           product: productId,
           currency: "gbp",
           unit_amount: p.amount,
           recurring: { interval: p.interval },
           lookup_key: p.key,
-        });
+        })) as PriceRow;
         created.push(p.key);
       }
       result[p.key] = {

@@ -3,7 +3,6 @@
 // many. Prices and sums come from build-lines.ts. The notes are never stored
 // or logged, and are treated as data, never as instructions.
 import { z } from "https://esm.sh/zod@3.23.8";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { GatewayError, streamResponse } from "npm:@lovable.dev/ai-gateway@0.4.1";
 import type {} from "../_shared/ai-gateway/models.d.ts";
 import { getOwnCompany, HttpError } from "../_shared/billing.ts";
@@ -16,6 +15,11 @@ import {
   type PriceItem,
   type Suggestion,
 } from "./build-lines.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
 const BodySchema = z.object({
   notes: z.string().trim().min(1, "Type or paste your notes first.").max(MAX_NOTES_LENGTH, `Keep your notes under ${MAX_NOTES_LENGTH} characters.`),

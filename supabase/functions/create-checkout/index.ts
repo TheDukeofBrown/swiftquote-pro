@@ -1,10 +1,14 @@
 // Starts Stripe Checkout for the one QuoteProper plan.
 // The browser may only say "monthly" or "yearly". Everything else is decided here.
 import { z } from "https://esm.sh/zod@3.23.8";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { getEmailConfig, MissingConfigError } from "../_shared/email.ts";
 import { createPortalUrl, getStripe, PRICE_LOOKUP_KEYS, StripeConfigError } from "../_shared/stripe.ts";
 import { ensureCustomer, getOwnCompany, HttpError } from "../_shared/billing.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
 const BodySchema = z.object({ interval: z.enum(["monthly", "yearly"]) }).strict();
 
@@ -30,7 +34,7 @@ Deno.serve(async (req) => {
 
     // One subscription per company: send them to the portal instead.
     const existing = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
-    if (existing.data.some((s) => LIVE_STATUSES.includes(s.status))) {
+    if (existing.data.some((s: { status: string }) => LIVE_STATUSES.includes(s.status))) {
       const url = await createPortalUrl(stripe, customerId, `${frontendUrl}/billing`);
       return json({ url, portal: true });
     }

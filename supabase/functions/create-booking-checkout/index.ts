@@ -3,9 +3,13 @@
 // The amount and the stage always come from the saved quote, never the browser.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.23.8";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { getStripe, StripeConfigError } from "../_shared/stripe.ts";
 import { savedSessionAction } from "./saved-session.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
 // Anything else in the body (amount, stage, payment id) is ignored.
 const BodySchema = z.object({ token: z.string().uuid() });

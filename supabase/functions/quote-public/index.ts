@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { escapeHtml, getEmailConfig } from "../_shared/email.ts";
 
 const corsHeaders = {
@@ -23,7 +23,7 @@ async function hashIP(ip: string): Promise<string> {
 }
 
 async function checkRateLimit(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   token: string,
   ipHash: string
 ): Promise<{ allowed: boolean; retryAfter?: number }> {
@@ -68,7 +68,7 @@ async function checkRateLimit(
 }
 
 async function logQuoteEvent(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   companyId: string,
   quoteId: string,
   eventType: string,
@@ -102,7 +102,7 @@ const gbp = (n: number) =>
  * customer's answer.
  */
 async function notifyCompanyOfAnswer(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   quoteId: string,
   answer: "accepted" | "declined"
 ) {

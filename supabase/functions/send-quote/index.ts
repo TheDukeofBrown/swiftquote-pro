@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@4.0.0";
 import { buildQuotePdf, fetchLogo } from "../_shared/quote-pdf.ts";
 import { escapeHtml, getEmailConfig, MissingConfigError, safeSenderName } from "../_shared/email.ts";
@@ -48,7 +48,7 @@ interface Company {
 
 // Event logging helpers
 async function logQuoteEvent(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   companyId: string,
   quoteId: string,
   eventType: string,
@@ -70,7 +70,7 @@ async function logQuoteEvent(
 }
 
 async function logEmailEvent(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   companyId: string,
   quoteId: string,
   toEmail: string,
@@ -98,7 +98,7 @@ async function logEmailEvent(
   }
 }
 
-async function isCompanyLocked(supabase: ReturnType<typeof createClient>, companyId: string): Promise<boolean> {
+async function isCompanyLocked(supabase: SupabaseClient, companyId: string): Promise<boolean> {
   const { data } = await supabase
     .from("company_flags")
     .select("is_locked")

@@ -1,9 +1,13 @@
 // Opens the Stripe billing portal for the signed-in user's company,
 // using the Stripe customer we saved. Never looked up by email.
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { getEmailConfig, MissingConfigError } from "../_shared/email.ts";
 import { createPortalUrl, getStripe, StripeConfigError } from "../_shared/stripe.ts";
 import { ensureCustomer, getOwnCompany, HttpError } from "../_shared/billing.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
