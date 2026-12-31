@@ -51,7 +51,7 @@ export default function TradeLanding({ trade, audience, headline, intro, points 
                 </li>
               ))}
             </ul>
-            <div className="row">{setUpButton}</div>
+            <div className="row"><a className="btn line" href={"/demo?trade="+trade}>Try a live demo →</a>{setUpButton}</div>
             <div className="chips">
               <span className="chip on">{brand.name}</span>
               <span className="chip">Built for {audience}</span>

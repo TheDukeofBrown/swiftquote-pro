@@ -1,9 +1,8 @@
 import { useEffect } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompany } from "@/contexts/CompanyContext";
-import { useBrand } from "@/contexts/BrandContext";
 import { LogoBadge } from "@/components/BrandLogo";
 import HeroMockup from "@/components/landing/HeroMockup";
 import {
@@ -71,8 +70,6 @@ const trades: { id: TradeType; name: string; body: string }[] = [
 export default function Index() {
   const { loading: authLoading } = useAuth();
   const { loading: companyLoading } = useCompany();
-  const { selectBrand } = useBrand();
-  const navigate = useNavigate();
   const { hash } = useLocation();
   const loading = authLoading || companyLoading;
 
@@ -91,8 +88,7 @@ export default function Index() {
   }
 
   const handleSelectTrade = (tradeId: TradeType) => {
-    selectBrand(tradeId);
-    navigate("/auth?tab=signup");
+    window.location.assign("/demo?trade=" + encodeURIComponent(tradeId));
   };
 
   return (
@@ -115,11 +111,11 @@ export default function Index() {
               send it over, get the nod.
             </p>
             <div className="row">
-              <a className="btn" href="#trades">
-                Choose your trade →
+              <a className="btn" href="/demo">
+                Try a live demo →
               </a>
-              <a className="btn line" href="#customer">
-                See what your customer gets
+              <a className="btn line" href="#trades">
+                Choose your trade
               </a>
             </div>
             <div className="chips">
@@ -228,7 +224,7 @@ export default function Index() {
               <button type="button" className="trade" key={trade.id} onClick={() => handleSelectTrade(trade.id)}>
                 <span className="display">{trade.name}</span>
                 <p>{trade.body}</p>
-                <span className="go">Start quoting →</span>
+                <span className="go">Try a live demo →</span>
               </button>
             ))}
           </div>
