@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { CompanyProvider } from "@/contexts/CompanyContext";
 import { BrandProvider } from "@/contexts/BrandContext";
@@ -14,7 +14,11 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import Onboarding from "./pages/Onboarding";
-import Dashboard from "./pages/Dashboard";
+import Jobs from "./pages/Jobs";
+import Diary from "./pages/Diary";
+import Money from "./pages/Money";
+import More from "./pages/More";
+import Invoice from "./pages/Invoice";
 import QuoteBuilder from "./pages/QuoteBuilder";
 import QuotesList from "./pages/QuotesList";
 import QuoteDetail from "./pages/QuoteDetail";
@@ -75,7 +79,13 @@ const App = () => (
                       </ProtectedRoute>
                     }
                   >
-                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/jobs" element={<Jobs />} />
+                    <Route path="/diary" element={<Diary />} />
+                    <Route path="/money" element={<Money />} />
+                    <Route path="/more" element={<More />} />
+                    <Route path="/invoices/:id" element={<Invoice />} />
+                    {/* The old first screen: saved links still work */}
+                    <Route path="/dashboard" element={<Navigate to="/jobs" replace />} />
                     <Route path="/quotes" element={<QuotesList />} />
                     <Route path="/quotes/new" element={<QuoteBuilder />} />
                     <Route path="/quotes/:id" element={<QuoteDetail />} />

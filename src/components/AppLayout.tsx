@@ -1,7 +1,10 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard,
+  CalendarDays,
   FileText,
+  Hammer,
+  Menu,
+  PoundSterling,
   Plus,
   Users,
   Tag,
@@ -31,15 +34,16 @@ interface NavItem {
   highlight?: boolean;
 }
 
-const navItems: NavItem[] = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, isActive: (p) => p === "/dashboard" },
-  {
-    to: "/quotes",
-    label: "Quotes",
-    icon: FileText,
-    isActive: (p) => p === "/quotes" || (p.startsWith("/quotes/") && p !== "/quotes/new"),
-  },
+const onJob = (p: string) => p === "/jobs" || p.startsWith("/invoices/") || (p.startsWith("/quotes/") && p !== "/quotes/new");
+const mainItems: NavItem[] = [
+  { to: "/jobs", label: "Jobs", icon: Hammer, isActive: onJob },
+  { to: "/diary", label: "Diary", icon: CalendarDays, isActive: (p) => p === "/diary" },
   { to: "/quotes/new", label: "New quote", icon: Plus, isActive: (p) => p === "/quotes/new", highlight: true },
+  { to: "/money", label: "Money", icon: PoundSterling, isActive: (p) => p === "/money" },
+];
+/** Behind "More" on a phone, listed in full on a computer. */
+export const moreItems: NavItem[] = [
+  { to: "/quotes", label: "All quotes", icon: FileText, isActive: (p) => p === "/quotes" },
   { to: "/customers", label: "Customers", icon: Users, isActive: (p) => p.startsWith("/customers") },
   { to: "/price-list", label: "Price list", icon: Tag, isActive: (p) => p.startsWith("/price-list") },
   {
@@ -48,6 +52,11 @@ const navItems: NavItem[] = [
     icon: Settings,
     isActive: (p) => p.startsWith("/settings") || p.startsWith("/billing"),
   },
+];
+const sideItems = [...mainItems, ...moreItems];
+const barItems: NavItem[] = [
+  ...mainItems,
+  { to: "/more", label: "More", icon: Menu, isActive: (p) => p === "/more" || moreItems.some((item) => item.isActive(p)) },
 ];
 
 const tradeIcons: Record<string, LucideIcon> = {
@@ -83,7 +92,7 @@ export default function AppLayout() {
       {/* Desktop: left side menu */}
       <aside className="dark hidden md:flex fixed inset-y-0 left-0 z-30 w-60 flex-col bg-background text-foreground border-r border-border">
         <div className="px-5 pt-5 pb-4 space-y-3">
-          <Link to="/dashboard" className="inline-flex rounded-sm">
+          <Link to="/jobs" className="inline-flex rounded-sm">
             <BrandLogo size="sm" tone="dark" />
           </Link>
           <TradeTag />
@@ -91,7 +100,7 @@ export default function AppLayout() {
         <div className="hazard-stripe opacity-90" aria-hidden="true" />
 
         <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Main menu">
-          {navItems.map((item) => {
+          {sideItems.map((item) => {
             const active = item.isActive(pathname);
             return (
               <Link
@@ -143,7 +152,7 @@ export default function AppLayout() {
 
       {/* Phone: slim top bar */}
       <header className="dark md:hidden flex items-center justify-between h-14 px-4 bg-background text-foreground">
-        <Link to="/dashboard" className="rounded-sm">
+        <Link to="/jobs" className="rounded-sm">
           <BrandLogo size="sm" tone="dark" />
         </Link>
         <div className="flex items-center gap-1">
@@ -175,9 +184,9 @@ export default function AppLayout() {
       {/* Phone: bottom bar */}
       <nav
         aria-label="Main menu"
-        className="dark md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 bg-background text-foreground border-t border-border pb-[env(safe-area-inset-bottom)]"
+        className="dark md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 bg-background text-foreground border-t border-border pb-[env(safe-area-inset-bottom)]"
       >
-        {navItems.map((item) => {
+        {barItems.map((item) => {
           const active = item.isActive(pathname);
           return (
             <Link
@@ -185,7 +194,7 @@ export default function AppLayout() {
               to={item.to}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 h-16 min-w-0 text-[10px] leading-none font-medium",
+                "flex flex-col items-center justify-center gap-1 h-16 min-w-0 text-xs leading-none font-medium",
                 active ? "text-primary" : "text-muted-foreground"
               )}
             >

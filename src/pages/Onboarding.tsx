@@ -186,7 +186,7 @@ export default function Onboarding() {
         title: "Setup complete!",
         description: `Welcome to ${selectedBrand?.name || "QuoteProper"}. Let's create your first quote.`,
       });
-      navigate("/dashboard");
+      navigate("/jobs");
     } catch (err: any) {
       toast({
         title: "Error",

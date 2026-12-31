@@ -95,7 +95,7 @@ export default function QuotesList() {
       <header className="bg-card border-b border-border sticky top-0 z-10">
         <div className="container flex items-center justify-between h-14">
           <div className="flex items-center gap-3">
-            <Link to="/dashboard">
+            <Link to="/jobs">
               <Button variant="ghost" size="icon">
                 <ArrowLeft className="w-4 h-4" />
               </Button>

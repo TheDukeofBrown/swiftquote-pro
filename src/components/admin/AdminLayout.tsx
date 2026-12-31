@@ -100,7 +100,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         </nav>
 
         <div className="p-4 border-t">
-          <Link to="/dashboard">
+          <Link to="/jobs">
             <Button variant="outline" className="w-full mb-2">
               Back to App
             </Button>

@@ -45,7 +45,7 @@ export default function ResetPassword() {
       return;
     }
     toast({ title: "Password changed" });
-    navigate("/dashboard", { replace: true });
+    navigate("/jobs", { replace: true });
   };
 
   const ready = !authLoading && !!user;

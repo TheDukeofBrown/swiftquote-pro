@@ -68,7 +68,7 @@ export default function QuoteSent() {
     },
   });
 
-  if (!validId) return <Navigate to="/dashboard" replace />;
+  if (!validId) return <Navigate to="/jobs" replace />;
 
   if (quoteQuery.isLoading || emailQuery.isLoading || linkQuery.isLoading) {
     return (
@@ -92,7 +92,7 @@ export default function QuoteSent() {
   }
 
   const quote = quoteQuery.data;
-  if (!quote) return <Navigate to="/dashboard" replace />;
+  if (!quote) return <Navigate to="/jobs" replace />;
 
   const sentTo = emailQuery.data?.to_email ?? null;
   const token = linkQuery.data?.token ?? null;

@@ -37,7 +37,7 @@ export interface PdfLogo {
 }
 
 // Header colour by trade. A colour only: no product name is printed.
-const tradeColors: Record<string, [number, number, number]> = {
+export const tradeColors: Record<string, [number, number, number]> = {
   plumber: [56, 189, 248],
   electrician: [59, 130, 246],
   plasterer: [100, 116, 139],
@@ -46,7 +46,7 @@ const tradeColors: Record<string, [number, number, number]> = {
   roofer: [71, 85, 105],
 };
 
-function formatCurrency(amount: number): string {
+export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(amount);
 }
 

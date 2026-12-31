@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { useCompany } from "@/contexts/CompanyContext";
+import { useQueryClient } from "@tanstack/react-query";
+import { JobPanel } from "@/components/jobs/JobPanel";
 import { useSubscription } from "@/contexts/SubscriptionContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,7 @@ const statusConfig: Record<QuoteStatus, { label: string; class: string; icon: ty
 export default function QuoteDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { company } = useCompany();
+  const queryClient = useQueryClient();
   const { isReadOnly, refetch: refetchSubscription } = useSubscription();
   const { toast } = useToast();
   
@@ -69,10 +70,11 @@ export default function QuoteDetail() {
     }
   }, [id]);
 
-  const fetchQuote = async () => {
+  const fetchQuote = async (quiet = false) => {
     if (!id) return;
     
-    setLoading(true);
+    // Quiet: refresh in place, so an open message box stays open.
+    if (!quiet) setLoading(true);
     const { data: quoteData, error: quoteError } = await supabase
       .from("quotes")
       .select("*")
@@ -81,7 +83,7 @@ export default function QuoteDetail() {
 
     if (quoteError || !quoteData) {
       toast({ title: "Error", description: "Quote not found", variant: "destructive" });
-      navigate("/dashboard");
+      navigate("/jobs");
       return;
     }
 
@@ -116,6 +118,7 @@ export default function QuoteDetail() {
       toast({ title: "Error", description: "Failed to update status", variant: "destructive" });
     } else {
       setQuote({ ...quote, ...updates });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
       toast({ title: "Status updated", description: `Quote marked as ${newStatus}` });
     }
     setActionLoading(null);
@@ -128,11 +131,12 @@ export default function QuoteDetail() {
     const { error } = await supabase.from("quotes").delete().eq("id", quote.id);
 
     if (error) {
-      toast({ title: "Error", description: "Failed to delete quote", variant: "destructive" });
+      toast({ title: "Couldn't delete the quote", description: error.message, variant: "destructive" });
       setActionLoading(null);
     } else {
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
       toast({ title: "Quote deleted" });
-      navigate("/dashboard");
+      navigate("/jobs");
     }
   };
 
@@ -233,7 +237,7 @@ export default function QuoteDetail() {
       <header className="bg-card border-b border-border sticky top-0 z-10">
         <div className="container flex items-center justify-between h-14">
           <div className="flex items-center gap-3">
-            <Link to="/quotes">
+            <Link to="/jobs" aria-label="Back to Jobs">
               <Button variant="ghost" size="icon">
                 <ArrowLeft className="w-4 h-4" />
               </Button>
@@ -294,7 +298,7 @@ export default function QuoteDetail() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <Badge variant="outline" className={`${config.class} text-sm px-3 py-1`}>
                   <StatusIcon className="w-4 h-4 mr-1" />
                   {config.label}
@@ -380,6 +384,8 @@ export default function QuoteDetail() {
             </div>
           </CardContent>
         </Card>
+
+        <JobPanel quoteId={quote.id} onQuoteChanged={() => fetchQuote(true)} />
 
         {/* Customer Info */}
         <Card>

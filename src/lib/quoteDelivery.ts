@@ -56,3 +56,25 @@ export async function getShareLink(quoteId: string, create = false): Promise<Sha
 export function customerLinkUrl(token: string): string {
   return `${window.location.origin}/q/${token}`;
 }
+
+/** Like callFunction, for a function that answers with a file. */
+export async function fetchFile(name: string, body: unknown, fallback: string): Promise<Blob> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) throw new Error("You're signed out. Sign in and try again.");
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${name}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  if (!response) throw new Error(fallback);
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(typeof result?.error === "string" ? result.error : fallback);
+  }
+  return response.blob();
+}

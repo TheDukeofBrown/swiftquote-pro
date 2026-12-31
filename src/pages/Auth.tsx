@@ -81,8 +81,8 @@ export default function Auth() {
         }
         return fail(/invalid login/i.test(error.message) ? "That email or password isn't right." : error.message);
       }
-      // No company yet: /dashboard sends them on to onboarding.
-      navigate("/dashboard", { replace: true });
+      // No company yet: /jobs sends them on to onboarding.
+      navigate("/jobs", { replace: true });
     } finally {
       setLoading(false);
     }

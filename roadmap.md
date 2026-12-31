@@ -4,6 +4,8 @@ Done: one plan, 14-day trial, access rule and banner, sign-up and password reset
 
 Done 30 Dec (later): Settings and admin resend calls moved to callFunction, Stripe status refreshed on return from onboarding, admin resend proved on the server and working for another firm's quote, "Start from my notes", billing wording, full test run with temporary firm "QPTEST Flow Firm".
 
+Done 31 Dec: Jobs, Diary, Money and invoices, built outside Lovable and pushed through GitHub. Database changes are in db/pending/jobs_invoices_money.sql; its tests are in db/tests (run on a throwaway copy only).
+
 Open
 - [ ] Booking payment through Stripe not tested: Stripe's sandbox onboarding shows a picture puzzle only a person can pass. Needs Wayne: sign up with a second email (not Brown Builders), finish Connect Stripe with Stripe's test details, then say which email. Then test: paid and recorded once, opening checkout twice, changed amount from the browser makes no difference.
 - [ ] Confirmation and password-reset emails not checked in an inbox (new password and sign-in with it were checked).

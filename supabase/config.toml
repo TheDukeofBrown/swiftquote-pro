@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.notes-to-quote]
 verify_jwt = false
+
+[functions.invoice-document]
+verify_jwt = false

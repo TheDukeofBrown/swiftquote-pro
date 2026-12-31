@@ -17,6 +17,7 @@ import { callFunction } from "@/lib/quoteDelivery";
 import { PriceLibrarySettings } from "@/components/PriceLibrarySettings";
 import { PLAN, VAT_LINE } from "@/config/plans";
 import { ArrowLeft, Loader2, Save, LogOut, Check, Crown, Zap, Clock, Library, Wallet, Landmark, ExternalLink } from "lucide-react";
+import { tidyLink } from "@/lib/jobs";
 import { cn } from "@/lib/utils";
 
 
@@ -36,6 +37,8 @@ export default function Settings() {
   const [address, setAddress] = useState(company?.address || "");
   const [labourRate, setLabourRate] = useState(String(company?.default_labour_rate || 45));
   const [vatRegistered, setVatRegistered] = useState(company?.vat_registered || false);
+  const [vatNumber, setVatNumber] = useState(company?.vat_number || "");
+  const [reviewUrl, setReviewUrl] = useState(company?.review_url || "");
   const [vatRate, setVatRate] = useState(String(company?.vat_rate || 20));
   const [materialsThreshold, setMaterialsThreshold] = useState(String(company?.materials_threshold ?? 500));
   const [bankSortCode, setBankSortCode] = useState(company?.bank_sort_code || "");
@@ -51,6 +54,11 @@ export default function Settings() {
 
   const handleSave = async () => {
     if (!company) return;
+    const reviewLink = tidyLink(reviewUrl);
+    if (reviewUrl.trim() && !reviewLink) {
+      toast({ title: "Check your review link", description: "It should look like a web address.", variant: "destructive" });
+      return;
+    }
 
     setSaving(true);
     try {
@@ -63,6 +71,8 @@ export default function Settings() {
           address: address.trim() || null,
           default_labour_rate: parseFloat(labourRate) || 45,
           vat_registered: vatRegistered,
+          vat_number: vatNumber.trim() || null,
+          review_url: reviewLink,
           vat_rate: parseFloat(vatRate) || 20,
         })
         .eq("id", company.id);
@@ -156,7 +166,7 @@ export default function Settings() {
       <header className="bg-card border-b border-border sticky top-0 z-10">
         <div className="container flex items-center justify-between h-14">
           <div className="flex items-center gap-3">
-            <Link to="/dashboard">
+            <Link to="/jobs">
               <Button variant="ghost" size="icon">
                 <ArrowLeft className="w-4 h-4" />
               </Button>
@@ -202,7 +212,7 @@ export default function Settings() {
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle>Business Details</CardTitle>
-                    <CardDescription>This information appears on your quotes</CardDescription>
+                    <CardDescription>This information appears on your quotes and invoices</CardDescription>
                   </div>
                   <Badge 
                     variant="outline" 
@@ -259,6 +269,17 @@ export default function Settings() {
                     placeholder="Your business address"
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="reviewUrl">Review link (optional)</Label>
+                  <Input
+                    id="reviewUrl"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    value={reviewUrl}
+                    onChange={(e) => setReviewUrl(e.target.value)}
+                  />
+                  <p className="text-sm text-muted-foreground">Where customers leave you a review, such as Google.</p>
+                </div>
               </CardContent>
             </Card>
 
@@ -286,6 +307,19 @@ export default function Settings() {
                   </div>
                   <Switch checked={vatRegistered} onCheckedChange={setVatRegistered} />
                 </div>
+                {vatRegistered && (
+                  <div className="space-y-2">
+                    <Label htmlFor="vatNumber">VAT number</Label>
+                    <Input
+                      id="vatNumber"
+                      value={vatNumber}
+                      maxLength={20}
+                      autoCapitalize="characters"
+                      onChange={(e) => setVatNumber(e.target.value)}
+                    />
+                    <p className="text-sm text-muted-foreground">Printed on your invoices.</p>
+                  </div>
+                )}
                 {vatRegistered && (
                   <div className="space-y-2">
                     <Label htmlFor="vatRate">VAT Rate (%)</Label>
