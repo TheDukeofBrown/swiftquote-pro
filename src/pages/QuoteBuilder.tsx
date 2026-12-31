@@ -63,6 +63,7 @@ export default function QuoteBuilder() {
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [savedPhone, setSavedPhone] = useState("");
   const [jobAddress, setJobAddress] = useState("");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<QuoteItem[]>([]);
@@ -141,6 +142,10 @@ export default function QuoteBuilder() {
       booking_payment_amount: quote.booking_payment_amount ? Number(quote.booking_payment_amount) : null,
       staged_payments: (quote.staged_payments as unknown as PaymentScheduleValue["staged_payments"]) || null,
     });
+
+    const { data: job } = await supabase.from("job_board").select("customer_phone").eq("quote_id", quoteId).maybeSingle();
+    setCustomerPhone(job?.customer_phone || "");
+    setSavedPhone(job?.customer_phone || "");
 
     const { data: quoteItems } = await supabase
       .from("quote_items")
@@ -404,6 +409,16 @@ export default function QuoteBuilder() {
       }
 
 
+      // The phone number lives with the job, for WhatsApp and the calendar.
+      const phone = customerPhone.trim();
+      if (phone !== savedPhone) {
+        const { error: phoneError } = await supabase
+          .from("jobs")
+          .upsert({ quote_id: currentQuoteId!, company_id: company.id, customer_phone: phone || null }, { onConflict: "quote_id" });
+        if (phoneError) toast({ title: "The phone number didn't save", description: "Add it again from the job.", variant: "destructive" });
+        else setSavedPhone(phone);
+      }
+
       // Insert items (convert uplift items to regular line items with calculated amount)
       const itemsToInsert = validItems.map((item, index) => {
         if (item.is_uplift) {
@@ -589,6 +604,18 @@ export default function QuoteBuilder() {
                   placeholder="e.g. 07700 900123"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
+                  maxLength={40}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="jobAddress" className="text-xs">Job address</Label>
+                <Input
+                  id="jobAddress"
+                  placeholder="e.g. 4 Cliff Road, Torquay TQ1 2AB"
+                  value={jobAddress}
+                  maxLength={500}
+                  autoComplete="off"
+                  onChange={(e) => setJobAddress(e.target.value)}
                 />
               </div>
             </div>
@@ -597,20 +624,11 @@ export default function QuoteBuilder() {
             <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
               <CollapsibleTrigger asChild>
                 <Button variant="ghost" size="sm" className="w-full justify-between text-muted-foreground">
-                  <span>{showAdvanced ? "Hide" : "Show"} address & notes</span>
+                  <span>{showAdvanced ? "Hide" : "Show"} notes</span>
                   <ChevronDown className={`w-4 h-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`} />
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="space-y-3 pt-2">
-                <div className="space-y-1">
-                  <Label htmlFor="jobAddress" className="text-xs">Job Address</Label>
-                  <Input
-                    id="jobAddress"
-                    placeholder="e.g. 123 High Street, London, SW1A 1AA"
-                    value={jobAddress}
-                    onChange={(e) => setJobAddress(e.target.value)}
-                  />
-                </div>
                 <div className="space-y-1">
                   <Label htmlFor="notes" className="text-xs">Notes</Label>
                   <Textarea

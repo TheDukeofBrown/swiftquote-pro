@@ -48,6 +48,7 @@ export function QuickQuoteModal({ open, onOpenChange }: QuickQuoteModalProps) {
 
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
+  const [jobAddress, setJobAddress] = useState("");
   const [items, setItems] = useState<QuickQuoteItem[]>([]);
   const [priceItems, setPriceItems] = useState<PriceItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -134,6 +135,7 @@ export function QuickQuoteModal({ open, onOpenChange }: QuickQuoteModalProps) {
           company_id: company.id,
           customer_name: customerName.trim(),
           customer_email: email || null,
+          job_address: jobAddress.trim() || null,
           subtotal: total,
           vat_amount: vatAmount,
           total: grandTotal,
@@ -186,6 +188,7 @@ export function QuickQuoteModal({ open, onOpenChange }: QuickQuoteModalProps) {
 
       setCustomerName("");
       setCustomerEmail("");
+      setJobAddress("");
       setItems([]);
       onOpenChange(false);
       navigate(`/quotes/${quote.id}/sent`);
@@ -237,6 +240,16 @@ export function QuickQuoteModal({ open, onOpenChange }: QuickQuoteModalProps) {
                 placeholder="john@example.com"
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
+              />
+            </div>
+            <div className="col-span-2 space-y-1">
+              <Label htmlFor="quick-address" className="text-xs">Job address (optional)</Label>
+              <Input
+                id="quick-address"
+                value={jobAddress}
+                maxLength={500}
+                autoComplete="off"
+                onChange={(e) => setJobAddress(e.target.value)}
               />
             </div>
           </div>

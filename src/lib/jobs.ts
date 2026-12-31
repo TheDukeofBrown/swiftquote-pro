@@ -76,7 +76,20 @@ export function weekLabel(monday: string, today = isoDate(new Date())): string {
   return `Week of ${niceDate(monday, true)}`;
 }
 
-type CalendarJob = { quote_id: string; title: string; customer: string; address: string | null; start: string; days: number };
+type CalendarJob = {
+  quote_id: string;
+  title: string;
+  customer: string;
+  address: string | null;
+  start: string;
+  days: number;
+  reference?: string | null;
+  phone?: string | null;
+};
+const oneLineAddress = (address: string) => address.split(/\r?\n/).map((part) => part.trim().replace(/,$/, "")).filter(Boolean).join(", ");
+/** What to have to hand on the day. */
+const calendarNotes = (job: CalendarJob) =>
+  [job.customer, job.phone && `Phone: ${job.phone}`, job.reference && `Quote ${job.reference}`].filter(Boolean).join("\n");
 
 export function googleCalendarUrl(job: CalendarJob): string {
   const compact = (iso: string) => iso.replace(/-/g, "");
@@ -85,7 +98,8 @@ export function googleCalendarUrl(job: CalendarJob): string {
     text: `${job.title}, ${job.customer}`,
     dates: `${compact(job.start)}/${compact(addDays(job.start, job.days))}`,
   });
-  if (job.address) params.set("location", job.address);
+  params.set("details", calendarNotes(job));
+  if (job.address?.trim()) params.set("location", oneLineAddress(job.address));
   return `https://calendar.google.com/calendar/render?${params}`;
 }
 
@@ -118,7 +132,8 @@ export function calendarFile(job: CalendarJob, now = new Date()): string {
       `DTSTART;VALUE=DATE:${compact(job.start)}`,
       `DTEND;VALUE=DATE:${compact(addDays(job.start, job.days))}`,
       `SUMMARY:${text(`${job.title}, ${job.customer}`)}`,
-      ...(job.address ? [`LOCATION:${text(job.address)}`] : []),
+      `DESCRIPTION:${text(calendarNotes(job))}`,
+      ...(job.address?.trim() ? [`LOCATION:${text(oneLineAddress(job.address))}`] : []),
       "END:VEVENT",
       "END:VCALENDAR",
     ]

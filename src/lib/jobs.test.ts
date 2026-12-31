@@ -25,14 +25,25 @@ describe("dates", () => {
 });
 
 describe("calendar", () => {
-  const job = { quote_id: "q1", title: "Slates, ridge; gutter", customer: "Mrs Harris", address: "1 Cliff Road\nTorquay", start: "2027-01-30", days: 3 };
+  const job = { quote_id: "q1", title: "Slates, ridge; gutter", customer: "Mrs Harris", address: "1 Cliff Road\nTorquay", start: "2027-01-30", days: 3, reference: "HAR-0004", phone: "07700 900123" };
   it("books whole days, ending the day after", () => {
     expect(googleCalendarUrl(job)).toContain("dates=20270130%2F20270202");
     const file = calendarFile(job, new Date("2026-12-31T10:00:00Z"));
     expect(file).toContain("DTSTART;VALUE=DATE:20270130\r\nDTEND;VALUE=DATE:20270202");
     expect(file).toContain("DTSTAMP:20261231T100000Z");
     expect(file).toContain("SUMMARY:Slates\\, ridge\\; gutter\\, Mrs Harris");
-    expect(file).toContain("LOCATION:1 Cliff Road\\nTorquay");
+    expect(file).toContain("LOCATION:1 Cliff Road\\, Torquay");
+  });
+  it("fills in the address, phone and quote number", () => {
+    const google = new URL(googleCalendarUrl(job)).searchParams;
+    expect(google.get("location")).toBe("1 Cliff Road, Torquay");
+    expect(google.get("details")).toBe("Mrs Harris\nPhone: 07700 900123\nQuote HAR-0004");
+    expect(calendarFile(job)).toContain("DESCRIPTION:Mrs Harris\\nPhone: 07700 900123\\nQuote HAR-0004");
+  });
+  it("leaves the place out when there's no address", () => {
+    const bare = { ...job, address: "  ", phone: null, reference: null };
+    expect(new URL(googleCalendarUrl(bare)).searchParams.has("location")).toBe(false);
+    expect(calendarFile(bare)).not.toContain("LOCATION");
   });
   it("folds long lines", () => {
     const file = calendarFile({ ...job, title: "é".repeat(120) });

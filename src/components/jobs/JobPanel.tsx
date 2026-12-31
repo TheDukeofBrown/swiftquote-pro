@@ -48,6 +48,23 @@ export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuote
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["jobs"] }),
     onError: fail("Couldn't save that"),
   });
+  const book = useMutation({
+    mutationFn: async ({ job_address, ...dates }: Booking) => {
+      if (job_address !== (job!.job_address?.trim() || null)) {
+        // One address for the quote, the calendar and the invoice.
+        const { data, error } = await supabase.from("quotes").update({ job_address }).eq("id", quoteId).select("id");
+        if (error) throw error;
+        if (!data.length) throw new Error("The address didn't save. Try again.");
+      }
+      await save.mutateAsync(dates);
+    },
+    onSuccess: onQuoteChanged,
+    onError: (err) => {
+      // The date's own save reports its own failure.
+      if (!save.isError) fail("Couldn't save the booking")(err as Error);
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    },
+  });
   const prepare = useMutation({
     mutationFn: async (kind: "quote" | "nudge") => {
       const link = await getShareLink(quoteId, true);
@@ -95,7 +112,7 @@ export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuote
 
   const stage = job.stage as Stage;
   if (stage === "declined") return null;
-  const busy = save.isPending || prepare.isPending || invoice.isPending;
+  const busy = save.isPending || book.isPending || prepare.isPending || invoice.isPending;
   const off = busy || isReadOnly;
   const spinner = <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />;
 
@@ -118,6 +135,8 @@ export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuote
     address: job.job_address,
     start: job.start_date!,
     days: job.days ?? 1,
+    reference: job.reference,
+    phone: job.customer_phone,
   });
 
   return (
@@ -160,7 +179,7 @@ export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuote
               <CardTitle className="text-base">Book it in</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <BookingFields key={`${job.start_date}-${job.days}`} job={job} disabled={off} onSave={(change) => save.mutate(change)} />
+              <BookingFields key={`${job.start_date}-${job.days}-${job.job_address}`} job={job} disabled={off} onSave={(booking) => book.mutate(booking)} />
               {job.start_date && (
                 <div className="space-y-3">
                   <p className="font-medium">
@@ -257,29 +276,48 @@ export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuote
   );
 }
 
-function BookingFields({ job, disabled, onSave }: { job: JobRow; disabled: boolean; onSave: (change: JobChange) => void }) {
+type Booking = { start_date: string | null; days: number; job_address: string | null };
+
+function BookingFields({ job, disabled, onSave }: { job: JobRow; disabled: boolean; onSave: (booking: Booking) => void }) {
   const [start, setStart] = useState(job.start_date ?? "");
   const [days, setDays] = useState(String(job.days ?? 1));
+  const [address, setAddress] = useState(job.job_address ?? "");
   const length = Number(days);
   const valid = Number.isInteger(length) && length >= 1 && length <= 365;
-  const changed = start !== (job.start_date ?? "") || (valid && length !== (job.days ?? 1));
+  const changed =
+    start !== (job.start_date ?? "") || (valid && length !== (job.days ?? 1)) || address.trim() !== (job.job_address ?? "").trim();
   return (
     <form
-      className="flex flex-wrap items-end gap-3"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) onSave({ start_date: start || null, days: length });
+        if (valid) onSave({ start_date: start || null, days: length, job_address: address.trim() || null });
       }}
     >
-      <div className="space-y-2">
-        <Label htmlFor="job-start">Start date</Label>
-        <Input id="job-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} disabled={disabled} className="w-44" />
+      <div className="flex flex-wrap gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="job-start">Start date</Label>
+          <Input id="job-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} disabled={disabled} className="w-44" />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="job-days">Days</Label>
+          <Input id="job-days" type="number" inputMode="numeric" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} disabled={disabled} className="w-20" />
+        </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="job-days">Days</Label>
-        <Input id="job-days" type="number" inputMode="numeric" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} disabled={disabled} className="w-20" />
+        <Label htmlFor="job-address">Job address</Label>
+        <Input
+          id="job-address"
+          value={address}
+          maxLength={500}
+          autoComplete="off"
+          onChange={(e) => setAddress(e.target.value)}
+          disabled={disabled}
+          aria-describedby="job-address-help"
+        />
+        <p id="job-address-help" className="text-sm text-muted-foreground">Goes into your calendar with the date. Include the postcode for directions.</p>
       </div>
-      <Button type="submit" disabled={disabled || !valid || !changed}>Save date</Button>
+      <Button type="submit" disabled={disabled || !valid || !changed}>Save booking</Button>
     </form>
   );
 }
