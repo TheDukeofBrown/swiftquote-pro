@@ -165,6 +165,12 @@ export const messages = {
     `Hi ${customer}, here's your quote from ${firm} for ${lowerFirst(title)}: ${formatCurrency(total)}. You can see it and say yes here: ${link}\nAny questions, give me a shout.`,
   nudge: (customer: string, firm: string, title: string, link: string | null) =>
     `Hi ${customer}, just checking you got the quote for ${lowerFirst(title)}.${link ? ` Here it is again: ${link}` : ""}\nAny questions, give me a shout. ${firm}`,
+  booking: (customer: string, firm: string, title: string, start: string, days: number, address: string | null) => {
+    const full = (iso: string) => day(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+    const when = days > 1 ? `${full(start)} to ${full(addDays(start, days - 1))}` : full(start);
+    const place = address?.trim() ? `\nAddress: ${oneLineAddress(address)}` : "";
+    return `Hi ${customer}, you're booked in with ${firm}.\nJob: ${title}\nDate: ${when}${place}\nIf anything's not right or you need to change it, let me know.`;
+  },
   review: (customer: string, firm: string, link: string) =>
     `Hi ${customer}, thanks for having us. If you've got a minute, an honest review really helps a small firm like ours: ${link}\n${firm}`,
   invoice: (customer: string, firm: string, reference: string, balance: number, due: string) =>

@@ -63,6 +63,19 @@ describe("WhatsApp", () => {
   });
 });
 
+describe("booking message", () => {
+  it("gives the day and address", () => {
+    expect(messages.booking("Jo", "A & B Roofing", "Chimney flashing", "2027-01-09", 1, "1 Cliff Road\nTorquay")).toBe(
+      "Hi Jo, you're booked in with A & B Roofing.\nJob: Chimney flashing\nDate: Saturday 9 January\nAddress: 1 Cliff Road, Torquay\nIf anything's not right or you need to change it, let me know.",
+    );
+  });
+  it("gives the last day of a longer job, and leaves out a missing address", () => {
+    const text = messages.booking("Jo", "A & B Roofing", "Chimney flashing", "2027-01-30", 3, " ");
+    expect(text).toContain("Date: Saturday 30 January to Monday 1 February\n");
+    expect(text).not.toContain("Address");
+  });
+});
+
 describe("job tags", () => {
   it("says what needs doing", () => {
     expect(jobTag({ ...base, needs_chase: true }).label).toBe("Time to chase");

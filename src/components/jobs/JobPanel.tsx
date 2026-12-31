@@ -12,11 +12,11 @@ import { useSubscription } from "@/contexts/SubscriptionContext";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { calendarFile, formatCurrency, googleCalendarUrl, jobEnd, addDays, messages, niceDate, tidyLink, type JobRow, type Stage } from "@/lib/jobs";
+import { calendarFile, formatCurrency, googleCalendarUrl, isoDate, jobEnd, addDays, messages, niceDate, tidyLink, type JobRow, type Stage } from "@/lib/jobs";
 import { customerLinkUrl, getShareLink } from "@/lib/quoteDelivery";
 
 type JobChange = Partial<Omit<Database["public"]["Tables"]["jobs"]["Insert"], "quote_id" | "company_id">>;
-type Open = { kind: "quote" | "nudge" | "review"; message: string } | null;
+type Open = { kind: "quote" | "nudge" | "booking" | "review"; message: string } | null;
 
 /** What to do next on a job: send, chase, book, finish, invoice, ask for a review. */
 export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuoteChanged: () => void }) {
@@ -120,6 +120,11 @@ export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuote
     if (!company?.review_url) return;
     setOpen({ kind: "review", message: messages.review(job.customer_name!, firm, company.review_url) });
   };
+  const confirmBooking = () =>
+    setOpen({
+      kind: "booking",
+      message: messages.booking(job.customer_name!, firm, job.title!, job.start_date!, job.days ?? 1, job.job_address),
+    });
   const downloadCalendar = () => {
     const url = URL.createObjectURL(new Blob([calendarFile(calendarJob())], { type: "text/calendar;charset=utf-8" }));
     const link = document.createElement("a");
@@ -187,6 +192,12 @@ export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuote
                     {(job.days ?? 1) > 1 && ` to ${niceDate(addDays(jobEnd(job)!, -1))}`}
                   </p>
                   <div className="flex flex-wrap gap-2">
+                    {job.start_date >= isoDate(new Date()) && (
+                      <Button variant="outline" onClick={confirmBooking} disabled={off}>
+                        <MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+                        Confirm on WhatsApp
+                      </Button>
+                    )}
                     <Button asChild variant="outline">
                       <a href={googleCalendarUrl(calendarJob())} target="_blank" rel="noopener noreferrer">
                         <CalendarPlus className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -262,7 +273,7 @@ export function JobPanel({ quoteId, onQuoteChanged }: { quoteId: string; onQuote
       <MessageDialog
         open={open !== null}
         onOpenChange={(next) => !next && setOpen(null)}
-        title={open?.kind === "nudge" ? "Chase this quote" : open?.kind === "review" ? "Ask for a review" : "Send the quote"}
+        title={{ quote: "Send the quote", nudge: "Chase this quote", booking: "Confirm the booking", review: "Ask for a review" }[open?.kind ?? "quote"]}
         message={open?.message ?? ""}
         phone={job.customer_phone}
         onPhone={isReadOnly ? undefined : (customer_phone) => save.mutate({ customer_phone })}
