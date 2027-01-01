@@ -57,6 +57,13 @@
       "when": 1798714601975,
       "tag": "0007_jobs_invoices_money",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798802584423,
+      "tag": "0008_close_account_terms_validity",
+      "breakpoints": true
     }
   ]
 }

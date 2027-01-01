@@ -14,6 +14,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_closures: {
+        Row: {
+          closed_at: string
+          closed_by: string
+          files_removed: boolean
+          id: string
+          stripe_customer_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string
+          closed_by: string
+          files_removed?: boolean
+          id?: string
+          stripe_customer_id?: string | null
+        }
+        Update: {
+          closed_at?: string
+          closed_by?: string
+          files_removed?: boolean
+          id?: string
+          stripe_customer_id?: string | null
+        }
+        Relationships: []
+      }
       admin_audit_log: {
         Row: {
           action: string
@@ -83,6 +108,7 @@ export type Database = {
           logo_url: string | null
           materials_threshold: number
           phone: string | null
+          quote_valid_days: number | null
           review_url: string | null
           stripe_account_id: string | null
           stripe_connect_status: Database["public"]["Enums"]["stripe_connect_status"]
@@ -106,6 +132,7 @@ export type Database = {
           logo_url?: string | null
           materials_threshold?: number
           phone?: string | null
+          quote_valid_days?: number | null
           review_url?: string | null
           stripe_account_id?: string | null
           stripe_connect_status?: Database["public"]["Enums"]["stripe_connect_status"]
@@ -128,6 +155,7 @@ export type Database = {
           logo_url?: string | null
           materials_threshold?: number
           phone?: string | null
+          quote_valid_days?: number | null
           review_url?: string | null
           stripe_account_id?: string | null
           stripe_connect_status?: Database["public"]["Enums"]["stripe_connect_status"]
@@ -1047,6 +1075,39 @@ export type Database = {
           },
         ]
       }
+      terms_agreements: {
+        Row: {
+          agreed_at: string
+          company_id: string
+          id: string
+          user_id: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          agreed_at: string
+          company_id: string
+          id?: string
+          user_id: string
+          version: string
+        }
+        Update: {
+          agreed_at?: string
+          company_id?: string
+          id?: string
+          user_id?: string
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "terms_agreements_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       usage_records: {
         Row: {
           company_id: string
@@ -1238,6 +1299,10 @@ export type Database = {
         Args: { p_quote_id: string }
         Returns: Json
       }
+      admin_request_close_company: {
+        Args: { p_company_id: string; p_confirm: string }
+        Returns: undefined
+      }
       admin_resend_quote: { Args: { p_quote_id: string }; Returns: Json }
       admin_set_company_note: {
         Args: { p_company_id: string; p_note: string }
@@ -1254,6 +1319,10 @@ export type Database = {
       }
       can_modify_quotes: { Args: { _company_id: string }; Returns: boolean }
       cancel_invoice: { Args: { p_invoice_id: string }; Returns: undefined }
+      close_company: {
+        Args: { p_closed_by: string; p_company_id: string }
+        Returns: Json
+      }
       company_access: { Args: { _company_id: string }; Returns: Json }
       company_has_full_access: {
         Args: { _company_id: string }
