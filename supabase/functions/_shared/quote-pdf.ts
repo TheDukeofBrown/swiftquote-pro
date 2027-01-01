@@ -33,6 +33,7 @@ export interface PdfCompany {
   vat_rate: number | null;
   vat_registered?: boolean | null;
   vat_number?: string | null;
+  quote_valid_days?: number | null;
 }
 
 /** The same terms the customer reads on the online quote (QuoteView.tsx). */
@@ -87,7 +88,10 @@ export function buildQuotePdf(
 
   const details: PdfBlock[] = [{ title: "Prepared for", lines: [quote.customer_name, quote.customer_email], strongFirst: true }];
   if (quote.job_address?.trim()) details.push({ title: "Job address", lines: [quote.job_address.trim()] });
-  details.push({ title: "Date", lines: [longDate(quote.created_at), quote.valid_until && `Valid until ${longDate(quote.valid_until)}`] });
+  // A draft has no end date yet: it starts when the quote is sent.
+  const days = quote.status === "draft" ? company.quote_valid_days : null;
+  const validity = quote.valid_until ? `Valid until ${longDate(quote.valid_until)}` : days && `Valid for ${days} ${days === 1 ? "day" : "days"}`;
+  details.push({ title: "Date", lines: [longDate(quote.created_at), validity || null] });
   page.details(details);
 
   page.table(items);

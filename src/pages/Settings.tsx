@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useBrand } from "@/contexts/BrandContext";
@@ -16,8 +17,10 @@ import { LogoUpload } from "@/components/LogoUpload";
 import { callFunction } from "@/lib/quoteDelivery";
 import { PriceLibrarySettings } from "@/components/PriceLibrarySettings";
 import { PLAN, VAT_LINE } from "@/config/plans";
-import { ArrowLeft, Loader2, Save, LogOut, Check, Crown, Zap, Clock, Library, Wallet, Landmark, ExternalLink } from "lucide-react";
+import { ArrowLeft, Loader2, Save, LogOut, Check, Crown, Zap, Clock, Library, Wallet, Landmark, ExternalLink, Download } from "lucide-react";
 import { tidyLink } from "@/lib/jobs";
+import { customersCsv, quotesAndInvoicesCsv, saveFile } from "@/lib/records";
+import { CloseAccountDialog } from "@/components/CloseAccountDialog";
 import { cn } from "@/lib/utils";
 
 
@@ -39,12 +42,16 @@ export default function Settings() {
   const [vatRegistered, setVatRegistered] = useState(company?.vat_registered || false);
   const [vatNumber, setVatNumber] = useState(company?.vat_number || "");
   const [reviewUrl, setReviewUrl] = useState(company?.review_url || "");
+  const [validDays, setValidDays] = useState(company ? String(company.quote_valid_days ?? "") : "30");
   const [vatRate, setVatRate] = useState(String(company?.vat_rate || 20));
   const [materialsThreshold, setMaterialsThreshold] = useState(String(company?.materials_threshold ?? 500));
   const [bankSortCode, setBankSortCode] = useState(company?.bank_sort_code || "");
   const [bankAccountNumber, setBankAccountNumber] = useState(company?.bank_account_number || "");
   const [connecting, setConnecting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [downloading, setDownloading] = useState<"quotes" | "customers" | null>(null);
+  const queryClient = useQueryClient();
 
 
   useEffect(() => {
@@ -59,12 +66,18 @@ export default function Settings() {
       toast({ title: "Check your review link", description: "It should look like a web address.", variant: "destructive" });
       return;
     }
+    const days = validDays.trim() ? Number(validDays) : null;
+    if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 365)) {
+      toast({ title: "Check how long quotes are valid", description: "Use a whole number from 1 to 365, or leave it empty.", variant: "destructive" });
+      return;
+    }
 
     setSaving(true);
     try {
       const { error } = await supabase
         .from("companies")
         .update({
+          quote_valid_days: days,
           business_name: businessName.trim(),
           email: email.trim() || null,
           phone: phone.trim() || null,
@@ -153,6 +166,27 @@ export default function Settings() {
     void handleRefreshStripeStatus(true);
   }, [searchParams]);
 
+
+  const download = async (what: "quotes" | "customers") => {
+    if (!company) return;
+    setDownloading(what);
+    try {
+      if (what === "quotes") saveFile("Quotes and invoices.csv", await quotesAndInvoicesCsv(company.id));
+      else saveFile("Customers.csv", await customersCsv(company.id));
+    } catch (err) {
+      toast({ title: "Couldn't download your records", description: (err as Error).message, variant: "destructive" });
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const handleClosed = async () => {
+    // The sign-in no longer exists, so only this device needs clearing.
+    await supabase.auth.signOut({ scope: "local" });
+    queryClient.clear();
+    navigate("/", { replace: true });
+    toast({ title: "Your account is closed", description: "Everything in it has been deleted." });
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -299,6 +333,22 @@ export default function Settings() {
                     value={labourRate}
                     onChange={(e) => setLabourRate(e.target.value)}
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="validDays">Quotes are valid for (days)</Label>
+                  <Input
+                    id="validDays"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max="365"
+                    value={validDays}
+                    onChange={(e) => setValidDays(e.target.value)}
+                    aria-describedby="validDays-help"
+                  />
+                  <p id="validDays-help" className="text-sm text-muted-foreground">
+                    Counted from the day you send a quote. After that the customer can't accept the old price. Leave it empty for no end date.
+                  </p>
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <div>
@@ -492,6 +542,56 @@ export default function Settings() {
                 </Button>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Your records</CardTitle>
+                <CardDescription>Download a copy to open in Excel or any spreadsheet.</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                {([["quotes", "Quotes and invoices"], ["customers", "Customers"]] as const).map(([what, label]) => (
+                  <Button key={what} variant="outline" onClick={() => download(what)} disabled={downloading !== null}>
+                    {downloading === what ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Download className="w-4 h-4 mr-2" aria-hidden="true" />
+                    )}
+                    {label}
+                  </Button>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Close your account</CardTitle>
+                <CardDescription>
+                  Cancels your plan and deletes your business, customers, quotes, jobs and invoices for good.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  variant="outline"
+                  onClick={() => setCloseOpen(true)}
+                  className="w-full sm:w-auto border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                >
+                  Close my account
+                </Button>
+              </CardContent>
+            </Card>
+            {company && (
+              <CloseAccountDialog open={closeOpen} onOpenChange={setCloseOpen} businessName={company.business_name} onClosed={handleClosed}>
+                <p>
+                  Your plan stops straight away, with no refund for unused time. Your customers, quotes, jobs, invoices and sign-in
+                  are deleted, and links you've sent to customers stop working.
+                </p>
+                <p>
+                  <strong>Keep your invoices first.</strong> You need them for your tax records. Download your records, and the PDF
+                  of each invoice you've sent.
+                </p>
+                {company.stripe_account_id && <p>Your own Stripe account isn't touched.</p>}
+              </CloseAccountDialog>
+            )}
           </TabsContent>
         </Tabs>
       </main>

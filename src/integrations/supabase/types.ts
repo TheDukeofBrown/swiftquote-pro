@@ -83,6 +83,7 @@ export type Database = {
           logo_url: string | null
           materials_threshold: number
           phone: string | null
+          quote_valid_days: number | null
           review_url: string | null
           stripe_account_id: string | null
           stripe_connect_status: Database["public"]["Enums"]["stripe_connect_status"]
@@ -106,6 +107,7 @@ export type Database = {
           logo_url?: string | null
           materials_threshold?: number
           phone?: string | null
+          quote_valid_days?: number | null
           review_url?: string | null
           stripe_account_id?: string | null
           stripe_connect_status?: Database["public"]["Enums"]["stripe_connect_status"]
@@ -128,6 +130,7 @@ export type Database = {
           logo_url?: string | null
           materials_threshold?: number
           phone?: string | null
+          quote_valid_days?: number | null
           review_url?: string | null
           stripe_account_id?: string | null
           stripe_connect_status?: Database["public"]["Enums"]["stripe_connect_status"]

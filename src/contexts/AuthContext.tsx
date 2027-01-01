@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { SITE_URL } from "@/config/site";
+import { TERMS_VERSION } from "@/config/legal";
 
 export const CONFIRM_REDIRECT_URL = `${SITE_URL}/onboarding`;
 
@@ -49,6 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
       options: {
         emailRedirectTo: redirectUrl,
+        // The database copies this, with the sign-up time, once the business is set up.
+        ...(TERMS_VERSION ? { data: { terms_version: TERMS_VERSION } } : {}),
       },
     });
     return { error: error as Error | null, needsConfirmation: !error && !data.session };

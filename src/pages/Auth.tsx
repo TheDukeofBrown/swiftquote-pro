@@ -3,7 +3,9 @@ import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { CONFIRM_REDIRECT_URL, useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { platformBrand } from "@/config/brands";
+import { TERMS_VERSION } from "@/config/legal";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +54,7 @@ export default function Auth() {
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [agreed, setAgreed] = useState(false);
 
   const fail = (description: string) => toast({ title: "That didn't work", description, variant: "destructive" });
 
@@ -94,6 +97,7 @@ export default function Auth() {
     if (!parsedEmail.success) return fail(parsedEmail.error.errors[0].message);
     const parsedPassword = newPasswordSchema.safeParse(password);
     if (!parsedPassword.success) return fail(parsedPassword.error.errors[0].message);
+    if (TERMS_VERSION && !agreed) return fail("Tick the box to agree to the terms and privacy policy.");
     setLoading(true);
     try {
       const { error, needsConfirmation } = await signUp(parsedEmail.data, password);
@@ -316,6 +320,22 @@ export default function Auth() {
                     At least {MIN_PASSWORD_LENGTH} characters.
                   </p>
                 </div>
+                {TERMS_VERSION && (
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="signup-agree"
+                      className="mt-0.5"
+                      checked={agreed}
+                      onCheckedChange={(value) => setAgreed(value === true)}
+                    />
+                    <Label htmlFor="signup-agree" className="text-sm font-normal leading-snug">
+                      I agree to the{" "}
+                      <a href="/terms" target="_blank" rel="noopener" className="underline underline-offset-4">terms of service</a>{" "}
+                      and{" "}
+                      <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4">privacy policy</a>
+                    </Label>
+                  </div>
+                )}
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? (
                     <>

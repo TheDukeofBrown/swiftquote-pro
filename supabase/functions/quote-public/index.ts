@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { escapeHtml, getEmailConfig } from "../_shared/email.ts";
+import { hasRunOut } from "../_shared/quote-dates.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -368,7 +369,7 @@ Deno.serve(async (req) => {
 
       const { data: quote, error: fetchError } = await supabase
         .from("quotes")
-        .select("status, accepted_at, declined_at, company_id")
+        .select("status, accepted_at, declined_at, company_id, valid_until")
         .eq("id", quoteId)
         .maybeSingle();
 
@@ -395,6 +396,14 @@ Deno.serve(async (req) => {
             status: quote.status
           }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // An old price can't be accepted. It can still be declined.
+      if (action === "accept" && hasRunOut(quote.valid_until)) {
+        return new Response(
+          JSON.stringify({ error: "This quote has run out. Ask the business for an up-to-date price.", code: "QUOTE_RUN_OUT" }),
+          { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 

@@ -41,3 +41,6 @@ verify_jwt = false
 
 [functions.invoice-document]
 verify_jwt = false
+
+[functions.close-account]
+verify_jwt = false

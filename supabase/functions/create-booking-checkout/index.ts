@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.23.8";
 import { getStripe, StripeConfigError } from "../_shared/stripe.ts";
+import { hasRunOut } from "../_shared/quote-dates.ts";
 import { savedSessionAction } from "./saved-session.ts";
 
 const corsHeaders = {
@@ -43,12 +44,16 @@ Deno.serve(async (req) => {
 
     const { data: quote } = await admin
       .from("quotes")
-      .select("id, reference, status, company_id, customer_email, total, payment_mode, booking_payment_amount, staged_payments")
+      .select("id, reference, status, valid_until, company_id, customer_email, total, payment_mode, booking_payment_amount, staged_payments")
       .eq("id", tok.quote_id)
       .maybeSingle();
     if (!quote) return refuse("Quote not found");
     if (quote.status === "draft") return refuse("This quote hasn't been sent yet");
     if (quote.status === "declined") return refuse("This quote was declined");
+    // Paying the first stage accepts the quote. Later stages of an accepted one can still be paid.
+    if (quote.status !== "accepted" && hasRunOut(quote.valid_until)) {
+      return refuse("This quote has run out. Ask the business for an up-to-date price.");
+    }
 
     const { data: company } = await admin
       .from("companies")

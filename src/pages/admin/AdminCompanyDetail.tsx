@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useAdminActions, useAdmin } from "@/hooks/useAdmin";
+import { CloseAccountDialog } from "@/components/CloseAccountDialog";
 import { toast } from "sonner";
 import { Loader2, Lock, Unlock, ArrowLeft, Building2, FileText, Mail, AlertTriangle } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -88,6 +89,8 @@ export default function AdminCompanyDetail() {
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [lockDialogOpen, setLockDialogOpen] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const navigate = useNavigate();
 
   const { canModify, adminRole } = useAdmin();
   const { getCompanyDetail, lockCompany, unlockCompany, setCompanyNote, setFreeAccess } = useAdminActions();
@@ -304,8 +307,28 @@ export default function AdminCompanyDetail() {
                 </Tooltip>
               )}
             </TooltipProvider>
+            {adminRole === "super_admin" && (
+              <Button variant="outline" className="border-destructive text-destructive" onClick={() => setCloseOpen(true)}>
+                Close account
+              </Button>
+            )}
           </div>
         </div>
+        <CloseAccountDialog
+          open={closeOpen}
+          onOpenChange={setCloseOpen}
+          businessName={company.business_name}
+          companyId={company.id}
+          onClosed={() => {
+            toast.success("Account closed and deleted");
+            navigate("/admin/companies", { replace: true });
+          }}
+        >
+          <p>
+            Only do this when the owner has asked. It cancels their plan and deletes the business, its customers, quotes, jobs,
+            invoices and sign-in.
+          </p>
+        </CloseAccountDialog>
 
         {/* Lock reason banner */}
         {isLocked && flags?.lock_reason && (

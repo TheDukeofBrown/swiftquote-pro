@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@4.0.0";
 import { buildQuotePdf, fetchLogo } from "../_shared/quote-pdf.ts";
+import { longDate } from "../_shared/pdf-kit.ts";
+import { endDateFromToday } from "../_shared/quote-dates.ts";
 import { escapeHtml, getEmailConfig, MissingConfigError, safeSenderName } from "../_shared/email.ts";
 
 const corsHeaders = {
@@ -44,6 +46,7 @@ interface Company {
   vat_registered: boolean | null;
   vat_rate: number | null;
   logo_url: string | null;
+  quote_valid_days?: number | null;
 }
 
 // Event logging helpers
@@ -288,6 +291,14 @@ Deno.serve(async (req) => {
 
     const logo = await fetchLogo(company.logo_url);
 
+    // An admin resend never undoes the customer's answer.
+    const keepAnswer = adminResend && (quote.status === "accepted" || quote.status === "declined");
+    // Sending starts the quote's time again. The PDF is made before the quote is
+    // marked as sent, so it's given the date the database is about to save.
+    const sending = keepAnswer
+      ? quote
+      : { ...quote, status: "sent", valid_until: endDateFromToday(company.quote_valid_days) };
+
     // The customer's link is made before the PDF, so the PDF's
     // "Accept this quote" button can point at it.
     const { data: tokenData, error: tokenError } = await serviceClient
@@ -313,7 +324,7 @@ Deno.serve(async (req) => {
     console.log("Generating PDF...");
     let pdfBase64: string;
     try {
-      const pdfDoc = buildQuotePdf(quote, company, items || [], logo, customerViewUrl);
+      const pdfDoc = buildQuotePdf(sending, company, items || [], logo, customerViewUrl);
       pdfBase64 = pdfDoc.output("datauristring").split(",")[1];
       console.log("PDF generated successfully");
       
@@ -361,7 +372,7 @@ Deno.serve(async (req) => {
       ...(company.email ? { replyTo: company.email } : {}),
       to: [recipientEmail],
       subject: emailSubject,
-      html: generateEmailHTML(quote, company, customerViewUrl, testMode),
+      html: generateEmailHTML(sending, company, customerViewUrl, testMode),
       attachments: [
         {
           filename: `${quote.reference}.pdf`,
@@ -422,8 +433,6 @@ Deno.serve(async (req) => {
     });
 
     // Update quote status to "sent" ONLY after email succeeds.
-    // An admin resend never undoes the customer's answer.
-    const keepAnswer = adminResend && (quote.status === "accepted" || quote.status === "declined");
     const { error: updateError } = keepAnswer ? { error: null } : await db
       .from("quotes")
       .update({ 
@@ -529,6 +538,7 @@ function generateEmailHTML(
             ${formatCurrency(quote.total)}
           </p>
           ${quote.vat_amount > 0 ? `<p style="color: #64748b; margin: 5px 0 0 0; font-size: 12px;">Including VAT</p>` : ''}
+          ${quote.valid_until ? `<p style="color: #64748b; margin: 5px 0 0 0; font-size: 14px;">Valid until ${longDate(quote.valid_until)}</p>` : ''}
         </div>
       </div>
       

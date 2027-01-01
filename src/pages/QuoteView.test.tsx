@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import QuoteView from "./QuoteView";
 
-const quote = (company: Record<string, unknown>) => ({
+const quote = (company: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
   reference: "TST-0001",
   customer_name: "Example customer",
   job_address: null,
@@ -36,14 +36,15 @@ const quote = (company: Record<string, unknown>) => ({
   },
   items: [],
   payments: [],
+  ...more,
 });
 
-function openQuote(company: Record<string, unknown>) {
+function openQuote(company: Record<string, unknown>, more: Record<string, unknown> = {}) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init?: RequestInit) =>
       new Response(
-        JSON.stringify(init?.method === "POST" ? { success: true, status: "accepted" } : quote(company)),
+        JSON.stringify(init?.method === "POST" ? { success: true, status: "accepted" } : quote(company, more)),
         { status: 200, headers: { "Content-Type": "application/json" } }
       )
     )
@@ -78,5 +79,26 @@ describe("customer quote page: paying by bank transfer", () => {
     expect(screen.getByText("12-34-56")).toBeTruthy();
     expect(screen.getByText("12345678")).toBeTruthy();
     expect(screen.queryByText("Brown Builders will send you their payment details.")).toBeNull();
+  });
+});
+
+describe("customer quote page: end date", () => {
+  it("shows the date and can still be accepted while it's valid", async () => {
+    openQuote({}, { valid_until: "2999-01-31" });
+    await screen.findByText("31 January 2999");
+    expect(screen.getByRole("button", { name: /Accept & pay/ })).toBeTruthy();
+  });
+
+  it("can't be accepted after the last day, and says who to ring", async () => {
+    openQuote({ phone: "01803 000000" }, { valid_until: "2020-01-31" });
+    await screen.findByText("This quote has run out");
+    expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
+    expect(screen.getByText(/Contact Brown Builders on 01803 000000/)).toBeTruthy();
+  });
+
+  it("an accepted quote stays accepted after that date", async () => {
+    openQuote({}, { valid_until: "2020-01-31", status: "accepted", accepted_at: "2020-01-10T10:00:00Z" });
+    await screen.findByText("Quote Accepted");
+    expect(screen.queryByText("This quote has run out")).toBeNull();
   });
 });

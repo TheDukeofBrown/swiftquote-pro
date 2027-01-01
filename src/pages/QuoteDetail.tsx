@@ -3,6 +3,8 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { JobPanel } from "@/components/jobs/JobPanel";
 import { useSubscription } from "@/contexts/SubscriptionContext";
+import { useCompany } from "@/contexts/CompanyContext";
+import { addDays, isoDate } from "@/lib/jobs";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,6 +59,7 @@ export default function QuoteDetail() {
   const queryClient = useQueryClient();
   const { isReadOnly, refetch: refetchSubscription } = useSubscription();
   const { toast } = useToast();
+  const { company } = useCompany();
   
   const [quote, setQuote] = useState<Quote | null>(null);
   const [items, setItems] = useState<QuoteItem[]>([]);
@@ -120,6 +123,20 @@ export default function QuoteDetail() {
       setQuote({ ...quote, ...updates });
       queryClient.invalidateQueries({ queryKey: ["jobs"] });
       toast({ title: "Status updated", description: `Quote marked as ${newStatus}` });
+    }
+    setActionLoading(null);
+  };
+
+  const moreTime = async () => {
+    if (!quote || !company?.quote_valid_days) return;
+    setActionLoading("more-time");
+    const valid_until = addDays(isoDate(new Date()), company.quote_valid_days);
+    const { data, error } = await supabase.from("quotes").update({ valid_until }).eq("id", quote.id).select("id");
+    if (error || !data.length) {
+      toast({ title: "Couldn't change the date", description: "Try again.", variant: "destructive" });
+    } else {
+      setQuote({ ...quote, valid_until });
+      toast({ title: `Valid until ${formatDate(valid_until)}`, description: "Your customer can accept it from the same link." });
     }
     setActionLoading(null);
   };
@@ -229,6 +246,8 @@ export default function QuoteDetail() {
   if (!quote) return null;
 
   const config = statusConfig[quote.status];
+  const waiting = quote.status === "sent" || quote.status === "viewed";
+  const ranOut = waiting && !!quote.valid_until && quote.valid_until < isoDate(new Date());
   const StatusIcon = config.icon;
 
   return (
@@ -306,6 +325,11 @@ export default function QuoteDetail() {
                 <span className="text-muted-foreground text-sm">
                   Created {formatDate(quote.created_at)}
                 </span>
+                {waiting && quote.valid_until && (
+                  <span className={`text-sm ${ranOut ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                    {ranOut ? "Ran out on" : "Valid until"} {formatDate(quote.valid_until)}
+                  </span>
+                )}
                 {quote.status === "accepted" && (
                   <span className="stamp" aria-label="Done proper">
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -314,6 +338,11 @@ export default function QuoteDetail() {
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
+                {ranOut && !isReadOnly && company?.quote_valid_days && (
+                  <Button size="sm" onClick={moreTime} disabled={!!actionLoading}>
+                    Give them {company.quote_valid_days} more {company.quote_valid_days === 1 ? "day" : "days"}
+                  </Button>
+                )}
                 {quote.status === "draft" && !isReadOnly && (
                   <Link to={`/quotes/${quote.id}/sent`}>
                     <Button size="sm">

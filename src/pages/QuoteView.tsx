@@ -171,6 +171,8 @@ export default function QuoteView() {
       );
       const result = await response.json();
       if (!response.ok) {
+        // It ran out while this page was open: load it again to say so.
+        if (result.code === "QUOTE_RUN_OUT") await fetchQuote();
         setError(result.error || "Failed to update quote");
         return;
       }
@@ -314,6 +316,9 @@ export default function QuoteView() {
   const brandHue = quote.company?.trade ? tradeColors[quote.company.trade] : "215 16% 47%";
   const brandName = quote.company?.trade ? tradeNames[quote.company.trade] : "QuoteProper";
   const isResolved = quote.status === "accepted" || quote.status === "declined";
+  // UK date, because that's how the business sees it. The server checks it again.
+  const ranOut =
+    !isResolved && !!quote.valid_until && quote.valid_until < new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
   const stripeConnected = quote.company?.stripe_connect_status === "active";
   const hasBankDetails = Boolean(
     quote.company?.bank_sort_code && quote.company?.bank_account_number
@@ -604,19 +609,25 @@ export default function QuoteView() {
           <CardContent className="pt-6">
             <div className="space-y-3">
               <div className="grid grid-cols-12 text-xs font-semibold text-muted-foreground uppercase tracking-wider pb-2 border-b">
-                <div className="col-span-6">Description</div>
-                <div className="col-span-2 text-center">Qty</div>
-                <div className="col-span-2 text-right">Price</div>
-                <div className="col-span-2 text-right">Total</div>
+                <div className="col-span-8 sm:col-span-5">Description</div>
+                <div className="hidden sm:block sm:col-span-1 text-center">Qty</div>
+                <div className="hidden sm:block sm:col-span-3 text-right">Price</div>
+                <div className="col-span-4 sm:col-span-3 text-right">Total</div>
               </div>
               {quote.items.map((item, index) => (
                 <div key={index} className="grid grid-cols-12 py-2 text-sm border-b border-border/50">
-                  <div className="col-span-6">{item.description}</div>
-                  <div className="col-span-2 text-center text-muted-foreground">{item.quantity}</div>
-                  <div className="col-span-2 text-right text-muted-foreground">
+                  <div className="col-span-8 sm:col-span-5 min-w-0 break-words">
+                    {item.description}
+                    {/* A phone has no room for four columns. */}
+                    <div className="sm:hidden text-muted-foreground">
+                      {item.quantity} × {formatCurrency(item.unit_price)}
+                    </div>
+                  </div>
+                  <div className="hidden sm:block sm:col-span-1 text-center text-muted-foreground">{item.quantity}</div>
+                  <div className="hidden sm:block sm:col-span-3 text-right text-muted-foreground">
                     {formatCurrency(item.unit_price)}
                   </div>
-                  <div className="col-span-2 text-right font-medium">
+                  <div className="col-span-4 sm:col-span-3 text-right font-medium">
                     {formatCurrency(item.line_total)}
                   </div>
                 </div>
@@ -758,10 +769,27 @@ export default function QuoteView() {
               </div>
             </CardContent>
           </Card>
+        ) : ranOut ? (
+          <Card>
+            <CardContent className="pt-6 pb-6 flex flex-col items-center text-center gap-3">
+              <Clock className="w-10 h-10 text-muted-foreground" aria-hidden="true" />
+              <p className="font-bold text-xl">This quote has run out</p>
+              <p className="text-muted-foreground">
+                It was valid until {formatDate(quote.valid_until!)}, so the price may have changed. Contact{" "}
+                {quote.company?.business_name || "the business"}
+                {quote.company?.phone ? ` on ${quote.company.phone}` : ""} for an up-to-date price.
+              </p>
+            </CardContent>
+          </Card>
         ) : !isResolved ? (
           <Card className="border-2 border-dashed border-primary/30">
             <CardContent className="pt-6 pb-6 space-y-4">
               {renderAcceptArea()}
+              {error && (
+                <p role="alert" className="text-sm text-center text-destructive">
+                  {error}
+                </p>
+              )}
               <p className="text-xs text-center text-muted-foreground">
                 By accepting, you agree to proceed with the work as quoted.
               </p>
